@@ -7,9 +7,9 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from modules import REGISTRY, documents, plans
+from modules import REGISTRY, documents, plans, history
 
-VERSION = '0.3.1'
+VERSION = '0.4.0'
 
 
 def generate(model, prompt):
@@ -32,6 +32,10 @@ def generate(model, prompt):
 
 
 def run(db, args):
+    if args.action == 'history':
+        return history.records(db)
+    if args.action == 'export':
+        return history.records(db, args.ids, args.include_response)
     if args.action == 'plan':
         return plans.create(db, args.task, args.model, args.ids)
     if args.action == 'plans':
@@ -43,7 +47,13 @@ def run(db, args):
             return plans.preview(args.id, model, prompt, digest)
         if not args.allow_local or args.approve != digest:
             raise PermissionError('Use --allow-local and --approve with the full preview SHA-256')
-        return generate(model, prompt)
+        if args.save_response and not args.record:
+            raise ValueError('--save-response requires --record')
+        answer = generate(model, prompt)
+        if args.record:
+            db.execute('INSERT INTO runs(plan_id,model,response) VALUES (?,?,?)',
+                       (args.id, model, answer if args.save_response else None))
+        return answer
     if args.action == 'import':
         return documents.ingest(db, args.path)
     if args.action == 'search':
@@ -88,6 +98,12 @@ def main(argv=None):
     execute.add_argument('id', type=int)
     execute.add_argument('--approve', help='Full SHA-256 from preview')
     execute.add_argument('--allow-local', action='store_true')
+    execute.add_argument('--record', action='store_true')
+    execute.add_argument('--save-response', action='store_true')
+    sub.add_parser('history')
+    export = sub.add_parser('export')
+    export.add_argument('ids', type=int, nargs='+')
+    export.add_argument('--include-response', action='store_true')
     sub.add_parser('list')
     sub.add_parser('audit')
     analyze = sub.add_parser('analyze')
@@ -108,6 +124,7 @@ def main(argv=None):
         """)
         documents.initialize(db)
         plans.initialize(db)
+        history.initialize(db)
         try:
             output = run(db, args)
         except (ValueError, OSError, http.client.HTTPException, OverflowError) as exc:

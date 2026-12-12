@@ -116,3 +116,38 @@ class Notebook(unittest.TestCase):
         self.assertIn('run  error', log)
         self.assertNotIn('private text', log)
         self.assertNotIn(digest, log)
+
+    def approved(self):
+        self.call('add', 'private source')
+        plan = json.loads(self.call('plan', 'summary', '1', '--model', 'demo'))
+        return ['run', '1', '--allow-local', '--approve', plan['sha256']]
+
+    @patch('odis.generate', return_value='private answer')
+    def test_history_default(self, generate):
+        args = self.approved()
+        self.call(*args, '--save-response', code=1)
+        generate.assert_not_called()
+        self.call(*args)
+        self.assertEqual(json.loads(self.call('history')), [])
+        self.call(*args, '--record')
+        row = json.loads(self.call('export', '1', '--include-response'))[0]
+        self.assertIsNone(row['response'])
+        self.assertEqual(row['plan_id'], 1)
+
+    @patch('odis.generate', side_effect=['one', 'two'])
+    def test_selective_export(self, generate):
+        args = self.approved()
+        for _ in range(2):
+            self.call(*args, '--record', '--save-response')
+        self.assertNotIn('response', self.call('history'))
+        self.assertNotIn('response', self.call('export', '2'))
+        result = self.call('export', '2', '--include-response')
+        self.assertNotIn('private source', result)
+        self.assertEqual([r['response'] for r in json.loads(result)], ['two'])
+        self.call('export', '1', '99', code=1)
+        self.call('export', '1', '1', code=1)
+
+    @patch('odis.generate', side_effect=TimeoutError())
+    def test_failed_run_not_recorded(self, generate):
+        self.call(*self.approved(), '--record', code=1)
+        self.assertEqual(json.loads(self.call('history')), [])

@@ -8,9 +8,9 @@ Saved plans reference existing notes. Summary and comparison templates run only 
 
 The suite uses a loopback stub for HTTP round trips, invalid JSON and oversized replies. A simulated timeout checks audit behavior. Live Ollama verification is still pending.
 
-## 0.4 · Research history
+## 0.4.0 · Research history
 
-Opt-in local history with plan ID, timestamp and model name. Add a separate opt-in for response persistence. Support selective JSON export and test that unrelated notes stay out of exports.
+Implemented opt-in metadata and separate response retention. JSON export accepts explicit run IDs.
 
 ## Later
 

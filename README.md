@@ -1,5 +1,5 @@
 # ODIS Core
-**OpenData Intelligence System** · 0.3.1 · [Русский](README.ru.md)
+**OpenData Intelligence System** · 0.4.0 · [Русский](README.ru.md)
 
 A small local notebook for exploring how much context an AI assistant needs. Choose a note, inspect it offline, then decide whether a local model may read it.
 
@@ -52,7 +52,7 @@ python3 odis.py search "local" --limit 5
 
 Import stores a snapshot of a UTF-8 Markdown or text file up to 2 MiB. Identical bytes reuse the first note and filename. Changed files create new notes. Search scans the stored lines newest note first and returns literal case-insensitive matches with a note ID, source name and one-based line number. Use that ID with analyze or ask. No model is needed for search.
 
-## 0.3.1 · Review a multi-note request
+## 0.4.0 · Review a multi-note request
 
 In a fresh notebook, replace MODEL with your local Ollama model name.
 
@@ -70,8 +70,20 @@ Read the JSON prompt and model. To submit this exact request, replace DIGEST wit
 python3 odis.py run 1 --allow-local --approve DIGEST
 ```
 
-Use summary for 1–8 distinct notes or compare for 2–8. The complete prompt must fit in 32 KiB. Plans retain note IDs, task, model, timestamp and digest. Listing and preview work offline. A changed prompt invalidates the plan. The digest binds the model name and prompt, not the model weights. It can be reused with the same request. Responses are printed without saving or executing them. Check citations yourself. The original single-note ask command still uses its own --allow-local flag.
+Use summary for 1–8 distinct notes or compare for 2–8. The complete prompt must fit in 32 KiB. Plans retain note IDs, task, model, timestamp and digest. Listing and preview work offline. A changed prompt invalidates the plan. The digest binds the model name and prompt, not the model weights. It can be reused with the same request. By default, responses are printed without saving or executing them. Check citations yourself. The original single-note ask command still uses its own --allow-local flag.
 
 See [the roadmap](ROADMAP.md).
 
 Version 0.3.1 rejects responses larger than 4,000,000 bytes. Transport tests run against a local stub without installing Ollama.
+
+## 0.4.0 · Local run history
+
+Append `--record` to an approved run to store the plan ID, model and UTC time. Add `--save-response` as well to retain the answer in plaintext. Both options default to off. The audit log remains independent.
+
+```sh
+python3 odis.py history
+python3 odis.py export 1 3
+python3 odis.py export 1 --include-response
+```
+
+History lists the last 50 runs. Export accepts 1–50 distinct run IDs and prints JSON. Only explicitly requested stored responses are included. They may quote your notes.

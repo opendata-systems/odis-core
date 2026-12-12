@@ -1,5 +1,5 @@
 # ODIS Core
-**OpenData Intelligence System** · 0.9.2 · [Русский](README.ru.md)
+**OpenData Intelligence System** · 0.9.3 · [Русский](README.ru.md)
 
 A small local notebook for exploring how much context an AI assistant needs. Choose a note, inspect it offline, then decide whether a local model may read it.
 
@@ -164,3 +164,7 @@ To include stored answers, select the rows first, enable **Include saved answers
 ## 0.9.2 · Clearing answers in History
 
 Select runs and choose **Clear answers…**. Check the IDs with saved answers before confirming. Cancel keeps the answers. Clearing keeps metadata and resets the export checkbox. Existing files and backups are unaffected. This is not secure disk erasure.
+
+## 0.9.3 · Ollama completion checks
+
+Text and vision require a nonempty UTF-8 answer and `done: true`. If present, `done_reason` must be `stop`. Truncated replies fail without entering history. New plans and sequence preflight check model names before work begins. Older plans remain available for preview.

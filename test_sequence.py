@@ -92,3 +92,16 @@ class Sequence(unittest.TestCase):
         with patch('builtins.input', side_effect=edit):
             self.cli(*self.args, code=1)
         self.generate.assert_not_called()
+
+    def test_existing_plan_with_unsupported_model(self):
+        from contextlib import closing
+        from modules import plans
+
+        with closing(sqlite3.connect(self.home / 'memory.sqlite3')) as db, db:
+            _, digest = plans.prepare(db, 'summary', 'old:cloud', [3])
+            db.execute("UPDATE plans SET model='old:cloud',digest=? WHERE id=3", (digest,))
+        self.assertEqual(json.loads(self.cli('preview', '3'))['model'], 'old:cloud')
+        with patch('builtins.input') as confirm:
+            self.cli(*self.args, code=1)
+            confirm.assert_not_called()
+        self.generate.assert_not_called()

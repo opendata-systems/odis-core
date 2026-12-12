@@ -3,6 +3,7 @@ import json
 import sys
 
 from modules import plans
+from modules.ollama import check_model
 
 
 class Cancelled(Exception):
@@ -25,7 +26,8 @@ def sequence(db, ids, generate, record, save_response):
         raise ValueError('Choose 1–8 distinct plan IDs')
     # Catch stale or missing plans before sending anything.
     for key in ids:
-        plans.load(db, key)
+        model, _, _ = plans.load(db, key)
+        check_model(model)
     try:
         for index, key in enumerate(ids, 1):
             model, prompt, digest = plans.load(db, key)

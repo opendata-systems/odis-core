@@ -26,9 +26,14 @@ def generate(model, prompt, *, image=None):
         if len(raw) > 4_000_000:
             raise ValueError("Ollama response exceeds 4 MB")
         data = json.loads(raw)
-        if (not isinstance(data, dict) or 'error' in data or data.get('done', True) is not True
+        if (not isinstance(data, dict) or 'error' in data or data.get('done') is not True
+                or data.get('done_reason', 'stop') != 'stop'
                 or not isinstance(data.get('response'), str) or not data['response'].strip()):
             raise ValueError('Unexpected Ollama response')
+        try:
+            data['response'].encode('utf-8')
+        except UnicodeEncodeError:
+            raise ValueError('Invalid text in Ollama response') from None
         return data['response']
     finally:
         conn.close()

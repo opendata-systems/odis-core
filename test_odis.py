@@ -45,7 +45,7 @@ class Notebook(unittest.TestCase):
         conn = connection.return_value
         response = conn.getresponse.return_value
         response.status = 200
-        response.read.return_value = b'{"response":"answer"}'
+        response.read.return_value = b'{"response":"answer","done":true}'
         reply = self.call('ask', '2', 'why', '--model', 'demo', '--allow-local')
         self.assertEqual(reply.strip(), 'answer')
         connection.assert_called_once_with('127.0.0.1', 11434, timeout=90)
@@ -186,3 +186,19 @@ class Notebook(unittest.TestCase):
         self.call(*self.approved(), '--record')
         self.assertEqual(json.loads(self.call('clear-responses', '1'))['run_ids'], [])
         self.assertEqual(len(json.loads(self.call('history'))), 1)
+
+    def test_model_validation_before_saving(self):
+        self.call('add', 'source')
+        for name in ['model:cloud', 'demo-CLOUD', 'two words']:
+            self.call('plan', 'summary', '1', '--model', name, code=1)
+        self.assertEqual(self.call('plans').strip(), '')
+
+    @patch('modules.ollama.http.client.HTTPConnection')
+    def test_partial_response_never_recorded(self, connect):
+        response = connect.return_value.getresponse.return_value
+        response.status = 200
+        response.read.return_value = b'{"done":true,"done_reason":"length","response":"partial"}'
+        output = self.call(*self.approved(), '--record', '--save-response', code=1)
+        self.assertNotIn('partial', output)
+        self.assertEqual(json.loads(self.call('history')), [])
+        self.assertIn('run  error', self.call('audit'))

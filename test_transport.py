@@ -47,14 +47,17 @@ class Transport(unittest.TestCase):
 
     def test_vision_round_trip(self):
         from test_images import png
-        self.assertEqual(self.request(b'{"response":"red"}', png()), 'red')
+        self.assertEqual(self.request(b'{"response":"red","done":true}', png()), 'red')
 
     def test_success(self):
-        self.assertEqual(self.request(b'{"response":"hello"}'), 'hello')
+        self.assertEqual(self.request(b'{"response":"hello","done":true,"done_reason":"stop"}'), 'hello')
 
     def test_invalid(self):
-        for payload in (b'not json', b'{"response":false}', b'{"response":" "}',
-                        b'{"response":"partial","done":false}', b'{"response":"a","error":"bad"}'):
+        for payload in (b'not json', b'{"response":false,"done":true}', b'{"response":" ","done":true}',
+                        b'{"response":"no flag"}', b'{"response":"partial","done":1}',
+                        b'{"response":"partial","done":true,"done_reason":"length"}',
+                        b'{"response":"\\ud800","done":true}',
+                        b'{"response":"partial","done":false}', b'{"response":"a","done":true,"error":"bad"}'):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 self.request(payload)
 

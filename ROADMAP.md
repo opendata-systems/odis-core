@@ -61,3 +61,7 @@ The desktop history table pages through metadata and exports selected runs. Resp
 ## 0.9.2 · Desktop retention
 
 History previews the affected IDs and clears saved answers only after confirmation. The existing CLI transaction preserves run metadata.
+
+## 0.9.3 · Adapter completion
+
+Reject incomplete text and vision replies. Validate model names before saving plans or starting a sequence, while keeping legacy previews readable.

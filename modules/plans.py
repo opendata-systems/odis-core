@@ -2,6 +2,8 @@
 import hashlib
 import json
 
+from modules.ollama import check_model
+
 TASKS = {
     'summary': 'Summarize the evidence and list open questions.',
     'compare': 'Compare the sources. Identify agreements and differences.',
@@ -38,6 +40,7 @@ def prepare(db, task, model, ids):
 
 
 def create(db, task, model, ids):
+    check_model(model)
     prompt, digest = prepare(db, task, model, ids)
     key = db.execute('INSERT INTO plans(task,model,note_ids,digest) VALUES (?,?,?,?)',
                      (task, model, json.dumps(ids), digest)).lastrowid

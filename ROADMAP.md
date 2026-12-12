@@ -12,6 +12,10 @@ The suite uses a loopback stub for HTTP round trips, invalid JSON and oversized 
 
 Implemented opt-in metadata and separate response retention. JSON export accepts explicit run IDs.
 
-## Later
+## 0.5.0 · Desktop review
 
-Build a local interface for source selection, request review and history. Keep model adapters independent of the interface. Add multimodal inputs only after defining their preview and storage behavior.
+The desktop window handles source selection, request review and history.
+
+## Next · Model adapters
+
+Keep model adapters independent of the interface. Add multimodal inputs only after defining their preview and storage behavior.

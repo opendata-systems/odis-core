@@ -9,7 +9,7 @@ import sys
 
 from modules import REGISTRY, documents, plans, history
 
-VERSION = '0.4.0'
+VERSION = '0.5.0'
 
 
 def generate(model, prompt):

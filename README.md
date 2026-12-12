@@ -1,5 +1,5 @@
 # ODIS Core
-**OpenData Intelligence System** · 0.4.0 · [Русский](README.ru.md)
+**OpenData Intelligence System** · 0.5.0 · [Русский](README.ru.md)
 
 A small local notebook for exploring how much context an AI assistant needs. Choose a note, inspect it offline, then decide whether a local model may read it.
 
@@ -87,3 +87,7 @@ python3 odis.py export 1 --include-response
 ```
 
 History lists the last 50 runs. Export accepts 1–50 distinct run IDs and prints JSON. Only explicitly requested stored responses are included. They may quote your notes.
+
+## 0.5.0 · Desktop review
+
+Run `python3 desktop.py` on a computer with Tk and a graphical display. Import text, select notes, choose a task and enter a model name. Save plan & preview stores the plan locally. History shows recorded metadata. Use the CLI to approve inference. The desktop window does not call models. Docker remains CLI-only.

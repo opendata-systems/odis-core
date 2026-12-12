@@ -142,3 +142,41 @@ class Window(unittest.TestCase):
                 self.assertEqual(ask.call_count, 2)
                 self.assertEqual(len(window.table.get_children()), 3)
             generate.assert_not_called()
+
+    def test_offline_question_uses_displayed_snapshot(self):
+        import desktop
+        import json
+        from test_images import png
+
+        root = desktop.tk.Tk()
+        self.addCleanup(root.destroy)
+        with tempfile.TemporaryDirectory() as tmp, patch('odis.generate') as generate:
+            home = Path(tmp)
+            view = desktop.Review(root, home)
+            self.assertTrue(view.vision.instate(['disabled']))
+            sample = home / 'sample.png'
+            sample.write_bytes(png())
+            with patch('desktop.filedialog.askopenfilename', return_value=str(sample)):
+                view.image()
+            self.assertTrue(view.vision.instate(['!disabled']))
+            with patch('desktop.messagebox.showerror') as error:
+                view.vision.invoke()
+                error.assert_called_once()
+            view.model.insert(0, 'demo')
+            question = 'Какой цвет?'
+            expected = json.loads(view.command('vision', str(sample), question, '--model', 'demo'))
+            sample.write_bytes(png(rows=b'\0\0\0\0'))
+            with patch('desktop.simpledialog.askstring', return_value=question):
+                view.vision.invoke()
+            output = view.output.get('1.0', 'end')
+            self.assertEqual(json.loads(output), expected)
+            self.assertIsNotNone(view.thumbnail)
+            with patch('desktop.simpledialog.askstring', return_value=None):
+                view.vision.invoke()
+            self.assertEqual(view.output.get('1.0', 'end'), output)
+            self.assertNotIn('vision', view.command('audit'))
+            self.assertEqual(json.loads(view.command('history')), [])
+            view.refresh()
+            self.assertIsNone(view.snapshot)
+            self.assertTrue(view.vision.instate(['disabled']))
+            generate.assert_not_called()

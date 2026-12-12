@@ -7,10 +7,11 @@ import json
 import sqlite3
 from pathlib import Path
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
+from tkinter import ttk, filedialog, messagebox, simpledialog
 from tkinter.scrolledtext import ScrolledText
 
 import odis
+from modules.ollama import check_model
 
 
 class HistoryWindow(tk.Toplevel):
@@ -169,10 +170,16 @@ class Review:
         self.model = ttk.Entry(controls)
         self.model.pack(side='left', fill='x', expand=True)
         ttk.Button(controls, text='Save plan & preview', command=self.preview).pack(side='right', padx=6)
+        self.vision = ttk.Button(controls, text='Review PNG question…',
+                                 command=self.review_image, state='disabled')
+        self.vision.pack(side='right', padx=4)
+        self.snapshot = None
         self.refresh()
 
     def show(self, text):
+        self.snapshot = None
         self.thumbnail = None
+        self.vision.configure(state='disabled')
         self.output.configure(state='normal')
         self.output.delete('1.0', 'end')
         self.output.insert('1.0', text)
@@ -214,15 +221,39 @@ class Review:
             return
         try:
             snapshot = odis.images.load(Path(path))
-            photo = tk.PhotoImage(master=self.output, data=snapshot.data, format='png')
-            scale = (max(snapshot.width, snapshot.height) + 319) // 320
-            self.show(json.dumps(snapshot.describe(), indent=2) + '\n')
-            self.thumbnail = photo.subsample(scale)
-            self.output.configure(state='normal')
-            self.output.image_create('end', image=self.thumbnail)
-            self.output.configure(state='disabled')
+            self.display_image(snapshot, snapshot.describe())
         except (OSError, ValueError, tk.TclError):
             self.show('Cannot preview this PNG. Check size and format.')
+
+    def display_image(self, snapshot, details):
+        photo = tk.PhotoImage(master=self.output, data=snapshot.data, format='png')
+        scale = (max(snapshot.width, snapshot.height) + 319) // 320
+        thumbnail = photo.subsample(scale)
+        self.show(json.dumps(details, ensure_ascii=False, indent=2) + '\n')
+        self.snapshot = snapshot
+        self.thumbnail = thumbnail
+        self.output.configure(state='normal')
+        self.output.image_create('end', image=self.thumbnail)
+        self.output.configure(state='disabled')
+        self.output.see('1.0')
+        self.vision.configure(state='normal')
+
+    def review_image(self):
+        snapshot = self.snapshot
+        if snapshot is None:
+            return
+        model = self.model.get().strip()
+        try:
+            check_model(model)
+            question = simpledialog.askstring('Offline PNG review', 'Question for ' + model,
+                                              parent=self.output.winfo_toplevel())
+            if question is None:
+                return
+            details = snapshot.review(model, question)
+        except ValueError as exc:
+            messagebox.showerror('ODIS', str(exc))
+            return
+        self.display_image(snapshot, details)
 
     def history(self):
         data = self.command('history', '--limit', str(HistoryWindow.PAGE_SIZE + 1))

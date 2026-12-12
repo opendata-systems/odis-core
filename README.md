@@ -1,5 +1,5 @@
 # ODIS Core
-**OpenData Intelligence System** · 0.9.3 · [Русский](README.ru.md)
+**OpenData Intelligence System** · 0.10.0 · [Русский](README.ru.md)
 
 A small local notebook for exploring how much context an AI assistant needs. Choose a note, inspect it offline, then decide whether a local model may read it.
 
@@ -168,3 +168,9 @@ Select runs and choose **Clear answers…**. Check the IDs with saved answers be
 ## 0.9.3 · Ollama completion checks
 
 Text and vision require a nonempty UTF-8 answer and `done: true`. If present, `done_reason` must be `stop`. Truncated replies fail without entering history. New plans and sequence preflight check model names before work begins. Older plans remain available for preview.
+
+## 0.10.0 · Offline vision request review
+
+Choose **Preview PNG**, enter the vision model in **Model**, then select **Review PNG question…** and type a question. The window shows the request and thumbnail together. It uses the displayed snapshot even if the file changes. Use **Preview PNG** again to load edits or **Refresh** to discard the preview.
+
+The desktop sends nothing and adds no vision data to the notebook. To send, check the displayed model and prompt, then use the 0.8.0 CLI example with the same inputs and the displayed `request_sha256`. A different rebuilt image, question or model requires a new review.

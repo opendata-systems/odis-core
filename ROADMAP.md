@@ -65,3 +65,7 @@ History previews the affected IDs and clears saved answers only after confirmati
 ## 0.9.3 · Adapter completion
 
 Reject incomplete text and vision replies. Validate model names before saving plans or starting a sequence, while keeping legacy previews readable.
+
+## 0.10.0 · Desktop vision review
+
+The desktop computes the CLI request digest from the displayed PNG snapshot, question and model. Inference still requires explicit CLI approval. No database changes.

@@ -10,7 +10,7 @@ import sys
 from modules import REGISTRY, documents, plans, history, coordinator, images
 from modules.ollama import generate
 
-VERSION = '0.7.0'
+VERSION = '0.8.0'
 
 
 def run(db, args):
@@ -63,6 +63,13 @@ def main(argv=None):
     p.add_argument('--home', type=Path, default=Path(os.getenv('ODIS_HOME', '~/.odis')).expanduser())
     sub = p.add_subparsers(dest='action', required=True)
     sub.add_parser('image-preview', help='Inspect a PNG offline').add_argument('path', type=Path)
+    vision = sub.add_parser('vision', help='Review one PNG and question before local inference',
+                            allow_abbrev=False)
+    vision.add_argument('path', type=Path)
+    vision.add_argument('question')
+    vision.add_argument('--model', required=True)
+    vision.add_argument('--allow-local', action='store_true')
+    vision.add_argument('--approve')
     sub.add_parser('add').add_argument('text')
     sub.add_parser('import').add_argument('path', type=Path)
     search = sub.add_parser('search')
@@ -98,12 +105,29 @@ def main(argv=None):
     ask.add_argument('--model', required=True)
     ask.add_argument('--allow-local', action='store_true')
     args = p.parse_args(argv)
-    if args.action == 'image-preview':
+    if args.action in ('image-preview', 'vision'):
         try:
-            print(json.dumps(images.load(args.path).describe(), indent=2))
+            snapshot = images.load(args.path)
+        except OSError:
+            print('Cannot read PNG', file=sys.stderr)
+            return 1
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+        try:
+            if args.action == 'image-preview':
+                result = snapshot.describe()
+            else:
+                result = snapshot.review(args.model, args.question)
+                if args.allow_local or args.approve is not None:
+                    if not args.allow_local or args.approve != result['request_sha256']:
+                        raise PermissionError('Use --allow-local and --approve with request_sha256')
+                    answer = generate(args.model, args.question, image=snapshot.data)
+                    result = {'response': answer}
+            print(json.dumps(result, indent=2))
             return 0
-        except (ValueError, OSError) as exc:
-            print('Cannot read PNG' if isinstance(exc, OSError) else exc, file=sys.stderr)
+        except (ValueError, OSError, http.client.HTTPException) as exc:
+            print(exc, file=sys.stderr)
             return 1
     args.home.mkdir(mode=0o700, parents=True, exist_ok=True)
     db = sqlite3.connect(args.home / 'memory.sqlite3')

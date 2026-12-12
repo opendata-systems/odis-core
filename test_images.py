@@ -61,3 +61,58 @@ class Images(unittest.TestCase):
             self.assertEqual(odis.main(['--home', str(self.home), 'image-preview', str(self.file)]), 1)
         self.assertNotIn('private', err.getvalue())
         self.assertFalse(self.home.exists())
+
+
+class Vision(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name) / 'notebook'
+        self.file = Path(tmp.name) / 'private.png'
+        self.file.write_bytes(png(extra=images._chunk(b'tEXt', b'Author\0private')))
+        self.generate = self.enterContext(patch('odis.generate', return_value='answer\n\x1b[31m'))
+        self.review = self.invoke()
+        self.digest = self.review['request_sha256']
+        self.flags = ['--allow-local', '--approve', self.digest]
+        self.generate.assert_not_called()
+
+    def invoke(self, *flags, model='demo', question='Цвет?', code=0):
+        buf = io.StringIO()
+        with redirect_stdout(buf), redirect_stderr(buf):
+            result = odis.main(['--home', str(self.home), 'vision', str(self.file),
+                                question, '--model', model, *flags])
+        self.assertEqual(result, code)
+        self.assertFalse(self.home.exists())
+        self.assertNotIn('private', buf.getvalue())
+        self.assertNotIn('\x1b', buf.getvalue())
+        if not code:
+            return json.loads(buf.getvalue())
+
+    def test_payload(self):
+        self.assertEqual(self.review['prompt'], 'Цвет?')
+        self.assertEqual(self.review['model'], 'demo')
+        self.assertEqual(self.review['image']['sha256'], hashlib.sha256(png()).hexdigest())
+        self.assertEqual(self.invoke(*self.flags), {'response': 'answer\n\x1b[31m'})
+        self.generate.assert_called_once_with('demo', 'Цвет?', image=png())
+
+    def test_binding(self):
+        self.invoke('--allow-local', code=1)
+        self.invoke('--approve', self.digest, code=1)
+        self.invoke('--allow-local', '--approve', self.review['image']['sha256'], code=1)
+        self.invoke(*self.flags, model='other', code=1)
+        self.invoke(*self.flags, question='Other?', code=1)
+        self.file.write_bytes(png(rows=b'\0\0\0\0'))
+        self.invoke(*self.flags, code=1)
+        self.generate.assert_not_called()
+
+    def test_input_limits(self):
+        for model in [' ', 'm' * 129, 'example:cloud', 'example-cloud']:
+            self.invoke(model=model, code=1)
+        for question in [' ', 'я' * 16385]:
+            self.invoke(question=question, code=1)
+        self.generate.assert_not_called()
+
+    def test_unavailable(self):
+        self.generate.side_effect = TimeoutError('model unavailable')
+        self.invoke(*self.flags, code=1)
+        self.generate.assert_called_once()

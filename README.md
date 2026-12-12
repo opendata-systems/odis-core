@@ -1,5 +1,5 @@
 # ODIS Core
-**OpenData Intelligence System** · 0.7.0 · [Русский](README.ru.md)
+**OpenData Intelligence System** · 0.8.0 · [Русский](README.ru.md)
 
 A small local notebook for exploring how much context an AI assistant needs. Choose a note, inspect it offline, then decide whether a local model may read it.
 
@@ -41,7 +41,7 @@ Use the host CLI for Ollama. The container has its own loopback interface.
 
 ## Status
 
-Research prototype. Local vision inference, distributed execution and autonomous tools are future work. Code licensed under [Apache-2.0](LICENSE).
+Research prototype. Distributed execution and autonomous tools are future work. Code licensed under [Apache-2.0](LICENSE).
 
 ## Local document search
 
@@ -113,3 +113,16 @@ To test a verified local installation with a synthetic prompt, run `ODIS_TEST_LO
 Use `python3 odis.py image-preview sample.png` for a JSON description or **Preview PNG** in the desktop window for a thumbnail. Use non-interlaced 8-bit RGB/RGBA PNG without a palette, animation or color key, up to 2048 pixels per side and 4 MiB before and after rebuilding.
 
 The size and SHA-256 describe the rebuilt PNG after metadata removal and recompression. Colors can differ without a color profile. A thumbnail can miss details and transparent pixels can still contain data. Inspect the original yourself. Preview makes no model request and stores no image, path or digest in the notebook.
+
+## 0.8.0 · One image and a question
+
+Check the original and the thumbnail first. Choose an installed vision model on a verified offline Ollama server. A loopback address does not guarantee local processing. ODIS rejects model names ending in `:cloud` or `-cloud`, but cannot check server configuration or aliases.
+
+```sh
+python3 odis.py vision sample.png "What colors appear?" --model MODEL
+python3 odis.py vision sample.png "What colors appear?" --model MODEL --allow-local --approve DIGEST
+```
+
+The first command works offline. Check the model, prompt and image fingerprint. Replace DIGEST with **request_sha256** from that preview. It covers the entire request, differs from the image hash and is reusable only for an equivalent request. The second command rebuilds the snapshot and checks it before sending the question and one base64 PNG to the local [generate API](https://docs.ollama.com/api/generate). The reply is JSON. These commands bypass the notebook, including audit and history. Shell history, terminal output and model service logs may persist.
+
+For an optional synthetic red-square smoke test, use `ODIS_TEST_LOCAL_VISION_MODEL=MODEL python3 -m unittest -v test_transport.LiveOllama.test_installed_vision_model`. It checks for a nonempty reply, not model accuracy.

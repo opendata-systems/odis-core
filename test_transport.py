@@ -1,4 +1,5 @@
 """Exercise the actual HTTP client on an ephemeral loopback port."""
+import base64
 import http.client
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
@@ -10,7 +11,7 @@ import odis
 
 
 class Transport(unittest.TestCase):
-    def request(self, payload):
+    def request(self, payload, image=None):
         received = []
 
         class Handler(BaseHTTPRequestHandler):
@@ -36,11 +37,17 @@ class Transport(unittest.TestCase):
 
             try:
                 with patch('modules.ollama.http.client.HTTPConnection', side_effect=local):
-                    return odis.generate('test', 'Пример')
+                    return odis.generate('test', 'Пример', image=image)
             finally:
                 worker.join(3)
-                self.assertEqual(received, [('/api/generate', {
-                    'model': 'test', 'prompt': 'Пример', 'stream': False})])
+                expected = {'model': 'test', 'prompt': 'Пример', 'stream': False}
+                if image is not None:
+                    expected['images'] = [base64.b64encode(image).decode('ascii')]
+                self.assertEqual(received, [('/api/generate', expected)])
+
+    def test_vision_round_trip(self):
+        from test_images import png
+        self.assertEqual(self.request(b'{"response":"red"}', png()), 'red')
 
     def test_success(self):
         self.assertEqual(self.request(b'{"response":"hello"}'), 'hello')
@@ -63,3 +70,13 @@ class LiveOllama(unittest.TestCase):
             self.skipTest('Set ODIS_TEST_LOCAL_MODEL to opt in to local inference')
         reply = odis.generate(model, 'Reply with the word ODIS.')
         self.assertTrue(reply.strip(), 'Empty model reply')
+
+    def test_installed_vision_model(self):
+        import os
+        from test_images import png
+        model = os.getenv('ODIS_TEST_LOCAL_VISION_MODEL')
+        if not model:
+            self.skipTest('Set ODIS_TEST_LOCAL_VISION_MODEL to opt in to vision inference')
+        sample = png(width=64, height=64, rows=(b'\0' + b'\xff\0\0' * 64) * 64)
+        reply = odis.generate(model, 'Name the dominant color.', image=sample)
+        self.assertTrue(reply.strip(), 'Empty vision model reply')

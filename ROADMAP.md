@@ -28,6 +28,14 @@ The CLI preflights plans, requires approval for each request and stops on cancel
 
 Offline PNG review shows a thumbnail in Tk and snapshot metadata in the CLI. The normalized image stays in memory. No paths or pixels enter the database, audit or exports.
 
-## Next · 0.8.0 · Local vision
+## 0.8.0 · Local vision
 
-Review a single PNG and question together. Bind approval to the rebuilt bytes, model and prompt. Recheck before sending to a local vision model. Keep requests and replies ephemeral and verify the loopback payload with synthetic data.
+A single question and rebuilt PNG require request-specific approval. The CLI keeps vision outside the notebook. Synthetic loopback checks cover the wire format.
+
+## Next · 0.8.1 · History retention
+
+Allow a user who opted into saving answers to remove selected response bodies without losing run metadata or reusing IDs. Require confirmation, reject unknown IDs atomically and test selective exports afterwards.
+
+## Before release · Hardware verification pending
+
+Run both LiveOllama tests with verified local text and vision models. Record the outcome before tagging. The stub tests cannot establish model compatibility.

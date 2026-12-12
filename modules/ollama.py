@@ -1,12 +1,16 @@
 """Loopback Ollama adapter. No automatic retries or remote fallback."""
+import base64
 import http.client
 import json
 
 
-def generate(model, prompt):
+def generate(model, prompt, *, image=None):
     conn = http.client.HTTPConnection('127.0.0.1', 11434, timeout=90)
     try:
-        payload = json.dumps(dict(model=model, prompt=prompt, stream=False))
+        request = dict(model=model, prompt=prompt, stream=False)
+        if image is not None:
+            request['images'] = [base64.b64encode(image).decode('ascii')]
+        payload = json.dumps(request)
         conn.request('POST', '/api/generate', payload, {'Content-Type': 'application/json'})
         response = conn.getresponse()
         if response.status != 200:

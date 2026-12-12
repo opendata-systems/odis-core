@@ -1,6 +1,7 @@
 """Offline PNG review. Rebuild a bounded, metadata-free in-memory snapshot."""
 from dataclasses import dataclass
 import hashlib
+import json
 import struct
 import zlib
 
@@ -13,6 +14,15 @@ class Snapshot:
     width: int
     height: int
     data: bytes
+
+    def review(self, model, question):
+        if not model.strip() or len(model) > 128 or model.lower().endswith((':cloud', '-cloud')):
+            raise ValueError('Choose an installed local model name of 1–128 characters')
+        if not question.strip() or len(question.encode()) > 32768:
+            raise ValueError('Specify a nonempty question up to 32 KiB')
+        request = dict(image=self.describe(), model=model, prompt=question)
+        encoded = json.dumps(request, sort_keys=True, separators=(',', ':')).encode()
+        return dict(request, request_sha256=hashlib.sha256(encoded).hexdigest())
 
     def describe(self):
         return dict(format='PNG', width=self.width, height=self.height,

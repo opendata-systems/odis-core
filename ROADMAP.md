@@ -16,6 +16,10 @@ Implemented opt-in metadata and separate response retention. JSON export accepts
 
 The desktop window handles source selection, request review and history.
 
-## Next · Model adapters
+## 0.5.1 · Model adapter
 
-Keep model adapters independent of the interface. Add multimodal inputs only after defining their preview and storage behavior.
+The Ollama adapter is isolated from CLI approval and desktop review.
+
+## Next · 0.6.0
+
+Add a local task coordinator for reviewed sequential plans. Require approval per request, stop after errors and test cancellation. Define preview and storage behavior before adding multimodal inputs.

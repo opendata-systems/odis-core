@@ -29,7 +29,7 @@ class Notebook(unittest.TestCase):
         self.call('analyze', '42', code=1)
         self.assertIn('analyze  error', self.call('audit'))
 
-    @patch('odis.http.client.HTTPConnection')
+    @patch('modules.ollama.http.client.HTTPConnection')
     def test_denied(self, connection):
         self.call('add', 'secret')
         self.call('ask', '1', 'why', '--model', 'demo', code=1)
@@ -38,7 +38,7 @@ class Notebook(unittest.TestCase):
         self.assertIn('ask  denied', log)
         self.assertNotIn('secret', log)
 
-    @patch('odis.http.client.HTTPConnection')
+    @patch('modules.ollama.http.client.HTTPConnection')
     def test_only_selected_note(self, connection):
         self.call('add', 'first')
         self.call('add', 'second')
@@ -54,7 +54,7 @@ class Notebook(unittest.TestCase):
         self.assertNotIn('first', sent['prompt'])
         self.assertFalse(sent['stream'])
 
-    @patch('odis.http.client.HTTPConnection')
+    @patch('modules.ollama.http.client.HTTPConnection')
     def test_no_redirect(self, connection):
         self.call('add', 'first')
         connection.return_value.getresponse.return_value.status = 302
@@ -105,7 +105,7 @@ class Notebook(unittest.TestCase):
             self.call('plan', 'compare', *ids, '--model', 'demo', code=1)
         self.assertFalse(self.call('plans').strip())
 
-    @patch('odis.http.client.HTTPConnection')
+    @patch('modules.ollama.http.client.HTTPConnection')
     def test_timeout_after_approval(self, connection):
         self.call('add', 'private text')
         digest = json.loads(self.call('plan', 'summary', '1', '--model', 'test'))['sha256']

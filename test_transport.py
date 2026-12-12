@@ -35,7 +35,7 @@ class Transport(unittest.TestCase):
                 return original(host, server.server_port, timeout=2)
 
             try:
-                with patch('odis.http.client.HTTPConnection', side_effect=local):
+                with patch('modules.ollama.http.client.HTTPConnection', side_effect=local):
                     return odis.generate('test', 'Пример')
             finally:
                 worker.join(3)

@@ -57,3 +57,7 @@ History supports an exclusive ID cursor. Selected runs can be streamed into a ne
 ## 0.9.1 · Desktop history
 
 The desktop history table pages through metadata and exports selected runs. Response inclusion needs separate confirmation for each export.
+
+## 0.9.2 · Desktop retention
+
+History previews the affected IDs and clears saved answers only after confirmation. The existing CLI transaction preserves run metadata.

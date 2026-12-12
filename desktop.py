@@ -14,7 +14,7 @@ import odis
 
 
 class HistoryWindow(tk.Toplevel):
-    """Read-only run selection with explicit, per-export response consent."""
+    """Run selection with separate consent for export and answer removal."""
 
     PAGE_SIZE = 25
 
@@ -51,12 +51,39 @@ class HistoryWindow(tk.Toplevel):
                         variable=self.include).pack(side='left')
         self.save = ttk.Button(actions, text='Export selection…', command=self.export)
         self.save.pack(side='right')
+        self.clear = ttk.Button(actions, text='Clear answers…', command=self.clear_answers)
+        self.clear.pack(side='right', padx=8)
         self.table.bind('<<TreeviewSelect>>', self.selection_changed)
         self.render(rows)
 
     def selection_changed(self, event=None):
         self.include.set(False)
-        self.save.configure(state='normal' if self.table.selection() else 'disabled')
+        state = 'normal' if self.table.selection() else 'disabled'
+        self.save.configure(state=state)
+        self.clear.configure(state=state)
+
+    def clear_answers(self):
+        ids = self.table.selection()
+        self.include.set(False)
+        if not ids:
+            return
+        preview = self.command('clear-responses', *ids)
+        if not preview:
+            return
+        affected = [str(key) for key in json.loads(preview)['run_ids']]
+        if not affected:
+            self.status.configure(text='No saved answers in selection.')
+            return
+        if not messagebox.askyesno('Clear saved answers?',
+                                   'Remove answers from runs ' + ', '.join(affected) +
+                                   '? Run metadata and existing exports will remain. '
+                                   'This cannot be undone.', parent=self, default='no'):
+            return
+        result = self.command('clear-responses', *affected, '--confirm')
+        if result:
+            count = len(json.loads(result)['run_ids'])
+            self.status.configure(text=f'Answers cleared: {count}')
+            self.table.selection_remove(*ids)
 
     def render(self, rows):
         self.table.delete(*self.table.get_children())

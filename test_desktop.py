@@ -99,3 +99,46 @@ class Window(unittest.TestCase):
             self.assertEqual(history.table.get_children()[0], '27')
             self.assertTrue(history.newer.instate(['disabled']))
             generate.assert_not_called()
+
+    def test_clear_only_confirmed_saved_answers(self):
+        import desktop
+        import json
+        import sqlite3
+        from contextlib import closing
+
+        root = desktop.tk.Tk()
+        self.addCleanup(root.destroy)
+        with tempfile.TemporaryDirectory() as tmp, patch('odis.generate') as generate:
+            home = Path(tmp)
+            view = desktop.Review(root, home)
+            with closing(sqlite3.connect(home / 'memory.sqlite3')) as db, db:
+                db.executemany("INSERT INTO runs(plan_id,model,response) VALUES (1,'demo',?)",
+                               [('first',), (None,), ('third',)])
+            window = view.history()
+            self.assertTrue(window.clear.instate(['disabled']))
+
+            def answers():
+                rows = json.loads(view.command('export', '1', '2', '3', '--include-response'))
+                return [row['response'] for row in rows]
+
+            window.table.selection_set('1', '2')
+            root.update()
+            window.include.set(True)
+            with patch('desktop.messagebox.askyesno', return_value=False) as ask:
+                window.clear.invoke()
+                self.assertIn('runs 1?', ask.call_args.args[1])
+                self.assertNotIn('first', ask.call_args.args[1])
+                self.assertEqual(ask.call_args.kwargs['default'], 'no')
+                self.assertFalse(window.include.get())
+                self.assertEqual(answers(), ['first', None, 'third'])
+                ask.return_value = True
+                window.clear.invoke()
+                root.update()
+                self.assertEqual(answers(), [None, None, 'third'])
+                self.assertTrue(window.clear.instate(['disabled']))
+                window.table.selection_set('1', '2')
+                root.update()
+                window.clear.invoke()
+                self.assertEqual(ask.call_count, 2)
+                self.assertEqual(len(window.table.get_children()), 3)
+            generate.assert_not_called()

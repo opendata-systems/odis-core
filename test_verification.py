@@ -16,6 +16,7 @@ class Verification(unittest.TestCase):
             with redirect_stdout(stream), redirect_stderr(stream):
                 self.assertEqual(verify_models.main(), expected)
         self.assertNotIn('sensitive', stream.getvalue())
+        self.report = stream.getvalue()
         return generate
 
     def test_preflight_both_before_inference(self):
@@ -37,3 +38,22 @@ class Verification(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ollama.generate(model, 'test')
         connect.assert_not_called()
+
+    def test_missing_configuration_reports_both_without_requests(self):
+        self.verify([], 2, text='', vision='sensitive:cloud').assert_not_called()
+        self.assertIn('ODIS_TEST_LOCAL_MODEL', self.report)
+        self.assertIn('ODIS_TEST_LOCAL_VISION_MODEL', self.report)
+        self.assertIn('No model requests sent.', self.report)
+
+    def test_per_model_report_omits_private_details(self):
+        requests = self.verify([TimeoutError('sensitive'), 'sensitive'], 1,
+                               text='sensitive-text', vision='sensitive-vision')
+        self.assertEqual(requests.call_count, 2)
+        self.assertIn('Text check failed.', self.report)
+        self.assertIn('Vision check passed.', self.report)
+        self.assertIn('(1/2)', self.report)
+        self.verify(['sensitive', unittest.SkipTest('sensitive')], 1)
+        self.assertIn('Text check passed.', self.report)
+        self.assertIn('Vision check skipped.', self.report)
+        self.verify(['sensitive', 'sensitive'], 0)
+        self.assertIn('(2/2)', self.report)

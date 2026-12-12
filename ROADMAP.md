@@ -69,3 +69,7 @@ Reject incomplete text and vision replies. Validate model names before saving pl
 ## 0.10.0 · Desktop vision review
 
 The desktop computes the CLI request digest from the displayed PNG snapshot, question and model. Inference still requires explicit CLI approval. No database changes.
+
+## 0.10.1 · Verification diagnostics
+
+Report both missing settings and separate text and vision outcomes. Live checks remain pending. The next step is to run verify_models.py on an offline installation and record a successful 2/2 result for the tested commit before tagging.

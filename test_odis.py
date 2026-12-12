@@ -60,3 +60,47 @@ class Notebook(unittest.TestCase):
         connection.return_value.getresponse.return_value.status = 302
         self.call('ask', '1', 'why', '--model', 'demo', '--allow-local', code=1)
         self.assertEqual(connection.return_value.request.call_count, 1)
+
+    @patch('odis.generate')
+    def test_review_and_execute(self, generate):
+        for text in ['first', 'other', 'третья']:
+            self.call('add', text)
+        plan = json.loads(self.call('plan', 'compare', '3', '1', '--model', 'demo'))
+        self.assertIn('третья', plan['prompt'])
+        self.assertNotIn('other', plan['prompt'])
+        self.assertIn('compare', self.call('plans'))
+        self.assertEqual(plan, json.loads(self.call('preview', '1')))
+        generate.assert_not_called()
+        generate.return_value = 'answer'
+        self.assertEqual(self.call('run', '1', '--approve', plan['sha256'], '--allow-local').strip(), 'answer')
+        generate.assert_called_once_with('demo', plan['prompt'])
+        self.assertNotIn('третья', self.call('audit'))
+
+    @patch('odis.generate')
+    def test_approval_binding(self, generate):
+        self.call('add', 'first')
+        token = json.loads(self.call('plan', 'summary', '1', '--model', 'a'))['sha256']
+        self.call('plan', 'summary', '1', '--model', 'b')
+        self.call('run', '1', '--approve', token, code=1)
+        self.call('run', '2', '--approve', token, '--allow-local', code=1)
+        self.call('run', '1', '--allow-local', code=1)
+        self.assertIn('run  denied', self.call('audit'))
+        generate.assert_not_called()
+
+    @patch('odis.generate')
+    def test_changed_source(self, generate):
+        self.call('add', 'before')
+        token = json.loads(self.call('plan', 'summary', '1', '--model', 'a'))['sha256']
+        db = odis.sqlite3.connect(odis.Path(self.home) / 'memory.sqlite3')
+        db.execute("UPDATE notes SET body='after'")
+        db.commit()
+        db.close()
+        self.assertIn('changed', self.call('run', '1', '--approve', token, '--allow-local', code=1))
+        generate.assert_not_called()
+
+    def test_plan_validation(self):
+        self.call('add', 'first')
+        self.call('add', 'x' * 33000)
+        for ids in [('1',), ('1', '1'), ('1', '3'), ('1', '2')]:
+            self.call('plan', 'compare', *ids, '--model', 'demo', code=1)
+        self.assertFalse(self.call('plans').strip())

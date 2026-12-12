@@ -1,5 +1,5 @@
 # ODIS Core
-**OpenData Intelligence System** · 0.2.0-dev · [Русский](README.ru.md)
+**OpenData Intelligence System** · 0.3.0 · [Русский](README.ru.md)
 
 A small local notebook for exploring how much context an AI assistant needs. Choose a note, inspect it offline, then decide whether a local model may read it.
 
@@ -51,3 +51,25 @@ python3 odis.py search "local" --limit 5
 ```
 
 Import stores a snapshot of a UTF-8 Markdown or text file up to 2 MiB. Identical bytes reuse the first note and filename. Changed files create new notes. Search scans the stored lines newest note first and returns literal case-insensitive matches with a note ID, source name and one-based line number. Use that ID with analyze or ask. No model is needed for search.
+
+## 0.3.0 · Review a multi-note request
+
+In a fresh notebook, replace MODEL with your local Ollama model name.
+
+```sh
+python3 odis.py add "Pilot A processed 12 files offline."
+python3 odis.py add "Pilot B processed 16 files offline."
+python3 odis.py plan compare 1 2 --model MODEL
+python3 odis.py plans
+python3 odis.py preview 1
+```
+
+Read the JSON prompt and model. To submit this exact request, replace DIGEST with the full sha256 value from preview and use the plan ID.
+
+```sh
+python3 odis.py run 1 --allow-local --approve DIGEST
+```
+
+Use summary for 1–8 distinct notes or compare for 2–8. The complete prompt must fit in 32 KiB. Plans retain note IDs, task, model, timestamp and digest. Listing and preview work offline. A changed prompt invalidates the plan. The digest binds the model name and prompt, not the model weights. It can be reused with the same request. Responses are printed without saving or executing them. Check citations yourself. The original single-note ask command still uses its own --allow-local flag.
+
+See [the roadmap](ROADMAP.md).

@@ -7,9 +7,9 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from modules import REGISTRY, documents
+from modules import REGISTRY, documents, plans
 
-VERSION = '0.2.0-dev'
+VERSION = '0.3.0'
 
 
 def generate(model, prompt):
@@ -29,6 +29,18 @@ def generate(model, prompt):
 
 
 def run(db, args):
+    if args.action == 'plan':
+        return plans.create(db, args.task, args.model, args.ids)
+    if args.action == 'plans':
+        rows = db.execute('SELECT id,created,task,note_ids FROM plans ORDER BY id DESC LIMIT 50')
+        return '\n'.join(f'{i}  {ts}  {task}  {ids}' for i, ts, task, ids in rows)
+    if args.action in ('preview', 'run'):
+        model, prompt, digest = plans.load(db, args.id)
+        if args.action == 'preview':
+            return plans.preview(args.id, model, prompt, digest)
+        if not args.allow_local or args.approve != digest:
+            raise PermissionError('Use --allow-local and --approve with the full preview SHA-256')
+        return generate(model, prompt)
     if args.action == 'import':
         return documents.ingest(db, args.path)
     if args.action == 'search':
@@ -63,6 +75,16 @@ def main(argv=None):
     search = sub.add_parser('search')
     search.add_argument('query')
     search.add_argument('--limit', type=int, default=10)
+    plan = sub.add_parser('plan', help='Save a local prompt for review')
+    plan.add_argument('task', choices=sorted(plans.TASKS))
+    plan.add_argument('ids', type=int, nargs='+')
+    plan.add_argument('--model', required=True)
+    sub.add_parser('plans')
+    sub.add_parser('preview').add_argument('id', type=int)
+    execute = sub.add_parser('run', help='Send a reviewed plan to local Ollama')
+    execute.add_argument('id', type=int)
+    execute.add_argument('--approve', help='Full SHA-256 from preview')
+    execute.add_argument('--allow-local', action='store_true')
     sub.add_parser('list')
     sub.add_parser('audit')
     analyze = sub.add_parser('analyze')
@@ -82,6 +104,7 @@ def main(argv=None):
         CREATE TABLE IF NOT EXISTS audit(ts TEXT DEFAULT CURRENT_TIMESTAMP, action TEXT, result TEXT);
         """)
         documents.initialize(db)
+        plans.initialize(db)
         try:
             output = run(db, args)
         except (ValueError, OSError, http.client.HTTPException, OverflowError) as exc:

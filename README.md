@@ -1,5 +1,5 @@
 # ODIS Core
-**OpenData Intelligence System** · 0.8.0 · [Русский](README.ru.md)
+**OpenData Intelligence System** · 0.8.1 · [Русский](README.ru.md)
 
 A small local notebook for exploring how much context an AI assistant needs. Choose a note, inspect it offline, then decide whether a local model may read it.
 
@@ -126,3 +126,9 @@ python3 odis.py vision sample.png "What colors appear?" --model MODEL --allow-lo
 The first command works offline. Check the model, prompt and image fingerprint. Replace DIGEST with **request_sha256** from that preview. It covers the entire request, differs from the image hash and is reusable only for an equivalent request. The second command rebuilds the snapshot and checks it before sending the question and one base64 PNG to the local [generate API](https://docs.ollama.com/api/generate). The reply is JSON. These commands bypass the notebook, including audit and history. Shell history, terminal output and model service logs may persist.
 
 For an optional synthetic red-square smoke test, use `ODIS_TEST_LOCAL_VISION_MODEL=MODEL python3 -m unittest -v test_transport.LiveOllama.test_installed_vision_model`. It checks for a nonempty reply, not model accuracy.
+
+## 0.8.1 · Remove saved answers
+
+Run `python3 odis.py clear-responses 1 3` to see which of the selected **run IDs** have answers. No answer text is printed. After checking the IDs, run `python3 odis.py clear-responses 1 3 --confirm` to replace those answers with SQL NULL. This cannot be undone in ODIS. Metadata, plans and notes stay intact. Export with `--include-response` will show null for cleared answers.
+
+Choose 1–50 distinct existing run IDs. An unknown or repeated ID cancels the whole change. This is logical deletion. It does not erase old exports, backups or residual data on disk.

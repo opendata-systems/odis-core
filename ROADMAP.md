@@ -32,10 +32,16 @@ Offline PNG review shows a thumbnail in Tk and snapshot metadata in the CLI. The
 
 A single question and rebuilt PNG require request-specific approval. The CLI keeps vision outside the notebook. Synthetic loopback checks cover the wire format.
 
-## Next · 0.8.1 · History retention
+## 0.8.1 · History retention
 
-Allow a user who opted into saving answers to remove selected response bodies without losing run metadata or reusing IDs. Require confirmation, reject unknown IDs atomically and test selective exports afterwards.
+The clear-responses command previews selected runs and clears only answer text after confirmation. Metadata and IDs survive. Unknown IDs abort the transaction.
 
-## Before release · Hardware verification pending
+## Next · Local model verification before release
 
 Run both LiveOllama tests with verified local text and vision models. Record the outcome before tagging. The stub tests cannot establish model compatibility.
+
+```sh
+ODIS_TEST_LOCAL_MODEL=TEXT_MODEL ODIS_TEST_LOCAL_VISION_MODEL=VISION_MODEL python3 -m unittest -v test_transport.LiveOllama
+```
+
+Use already installed offline models. Both cases must run without skips. If either fails, fix the adapter or document the supported model requirements before a release. Do not publish local prompts, responses, paths or machine identifiers.

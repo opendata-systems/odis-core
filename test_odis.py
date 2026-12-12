@@ -151,3 +151,38 @@ class Notebook(unittest.TestCase):
     def test_failed_run_not_recorded(self, generate):
         self.call(*self.approved(), '--record', code=1)
         self.assertEqual(json.loads(self.call('history')), [])
+
+    @patch('odis.generate', side_effect=['one', 'two', 'three'])
+    def test_clear_selected_responses(self, generate):
+        args = self.approved()
+        for _ in range(3):
+            self.call(*args, '--record', '--save-response')
+        metadata = self.call('history')
+        before = self.call('export', '1', '2', '3', '--include-response')
+        preview = self.call('clear-responses', '3', '1')
+        self.assertEqual(json.loads(preview), {'mode': 'preview', 'run_ids': [1, 3]})
+        self.assertEqual(before, self.call('export', '1', '2', '3', '--include-response'))
+        result = self.call('clear-responses', '3', '1', '--confirm')
+        self.assertEqual(json.loads(result), {'mode': 'cleared', 'run_ids': [1, 3]})
+        self.assertEqual(metadata, self.call('history'))
+        rows = json.loads(self.call('export', '1', '2', '3', '--include-response'))
+        self.assertEqual([row['response'] for row in rows], [None, 'two', None])
+        self.assertEqual(json.loads(self.call('clear-responses', '1', '--confirm'))['run_ids'], [])
+        self.assertNotIn('response', self.call('export', '1'))
+        self.assertNotIn('one', self.call('audit'))
+        self.assertEqual(generate.call_count, 3)
+
+    @patch('odis.generate', return_value='preserved')
+    def test_invalid_clear_is_atomic(self, generate):
+        self.call(*self.approved(), '--record', '--save-response')
+        for ids in [('1', '42'), ('1', '1'), tuple(map(str, range(1, 52)))]:
+            self.call('clear-responses', *ids, '--confirm', code=1)
+        with self.assertRaises(SystemExit):
+            self.call('clear-responses', '1', '--conf')
+        self.assertIn('preserved', self.call('export', '1', '--include-response'))
+
+    @patch('odis.generate', return_value='ephemeral')
+    def test_metadata_only_clear(self, generate):
+        self.call(*self.approved(), '--record')
+        self.assertEqual(json.loads(self.call('clear-responses', '1'))['run_ids'], [])
+        self.assertEqual(len(json.loads(self.call('history'))), 1)

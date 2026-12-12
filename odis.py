@@ -10,12 +10,14 @@ import sys
 from modules import REGISTRY, documents, plans, history, coordinator, images
 from modules.ollama import generate
 
-VERSION = '0.8.0'
+VERSION = '0.8.1'
 
 
 def run(db, args):
     if args.action == 'history':
         return history.records(db)
+    if args.action == 'clear-responses':
+        return history.clear_responses(db, args.ids, args.confirm)
     if args.action == 'export':
         return history.records(db, args.ids, args.include_response)
     if args.action == 'plan':
@@ -91,6 +93,10 @@ def main(argv=None):
         command.add_argument('--record', action='store_true')
         command.add_argument('--save-response', action='store_true')
     sub.add_parser('history')
+    clear = sub.add_parser('clear-responses', allow_abbrev=False,
+                           help='Preview removing saved answers while keeping run metadata')
+    clear.add_argument('ids', type=int, nargs='+')
+    clear.add_argument('--confirm', action='store_true', help='Clear selected answers now')
     export = sub.add_parser('export')
     export.add_argument('ids', type=int, nargs='+')
     export.add_argument('--include-response', action='store_true')

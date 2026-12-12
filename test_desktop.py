@@ -44,3 +44,58 @@ class Window(unittest.TestCase):
             view.history()
             self.assertIsNone(view.thumbnail)
             generate.assert_not_called()
+
+    def test_history_pages_and_consent(self):
+        import desktop
+        import json
+        import sqlite3
+        from contextlib import closing
+
+        root = desktop.tk.Tk()
+        self.addCleanup(root.destroy)
+        with tempfile.TemporaryDirectory() as tmp, patch('odis.generate') as generate:
+            home = Path(tmp)
+            view = desktop.Review(root, home)
+            with closing(sqlite3.connect(home / 'memory.sqlite3')) as db, db:
+                db.executemany('INSERT INTO runs(plan_id,model,response) VALUES (1,?,?)',
+                               [('demo', f'answer {i}') for i in range(1, 28)])
+            history = view.history()
+            root.update()
+            self.assertEqual(len(history.table.get_children()), 25)
+            self.assertTrue(history.save.instate(['disabled']))
+            history.table.selection_set('27', '26')
+            root.update()
+            self.assertTrue(history.save.instate(['!disabled']))
+            history.include.set(True)
+            history.older.invoke()
+            root.update()
+            self.assertEqual(history.table.get_children(), ('2', '1'))
+            self.assertTrue(history.older.instate(['disabled']))
+            self.assertFalse(history.table.selection())
+            self.assertFalse(history.include.get())
+            history.table.selection_set('1')
+            root.update()
+            metadata = home / 'metadata.json'
+            with patch('desktop.filedialog.asksaveasfilename', return_value=str(metadata)):
+                history.save.invoke()
+            rows = json.loads(metadata.read_text('utf8'))
+            self.assertEqual([row['id'] for row in rows], [1])
+            self.assertNotIn('response', rows[0])
+            history.include.set(True)
+            with patch('desktop.messagebox.askyesno', return_value=False), \
+                    patch('desktop.filedialog.asksaveasfilename') as dialog:
+                history.export()
+                dialog.assert_not_called()
+            self.assertFalse(history.include.get())
+            history.include.set(True)
+            answers = home / 'answers.json'
+            with patch('desktop.messagebox.askyesno', return_value=True), \
+                    patch('desktop.filedialog.asksaveasfilename', return_value=str(answers)):
+                history.export()
+            self.assertEqual(json.loads(answers.read_text('utf8'))[0]['response'], 'answer 1')
+            self.assertFalse(history.include.get())
+            history.newer.invoke()
+            root.update()
+            self.assertEqual(history.table.get_children()[0], '27')
+            self.assertTrue(history.newer.instate(['disabled']))
+            generate.assert_not_called()

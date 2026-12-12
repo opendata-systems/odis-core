@@ -54,6 +54,6 @@ The release check fails on absent configuration, skipped cases or incomplete rep
 
 History supports an exclusive ID cursor. Selected runs can be streamed into a new JSON file with explicit consent for answers.
 
-## Next · 0.9.1 · Desktop history
+## 0.9.1 · Desktop history
 
-Use the same pagination and selection in Tk. Review metadata before exporting. Keep desktop inference disabled.
+The desktop history table pages through metadata and exports selected runs. Response inclusion needs separate confirmation for each export.

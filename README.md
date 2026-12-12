@@ -1,5 +1,5 @@
 # ODIS Core
-**OpenData Intelligence System** · 0.9.0 · [Русский](README.ru.md)
+**OpenData Intelligence System** · 0.9.1 · [Русский](README.ru.md)
 
 A small local notebook for exploring how much context an AI assistant needs. Choose a note, inspect it offline, then decide whether a local model may read it.
 
@@ -154,3 +154,9 @@ python3 odis.py export 41 57 --output selected.json
 Replace 81 with the last run ID on the previous page. Each page shows 1–50 metadata rows, newest first, excluding the cursor. New runs do not shift older pages. Without options, history still shows up to 50 rows.
 
 Export accepts 1–50 distinct existing IDs. Without `--output` it prints JSON as before. Choose a new .json file in an existing local directory that supports hard links. ODIS writes one row at a time in a temporary directory and links the finished file into place without overwriting a destination. Only add `--include-response` if you intend to save plaintext answers. Keep exports outside public repositories and synced folders.
+
+## 0.9.1 · Desktop history
+
+Open **History** in `python3 desktop.py`. Each page shows up to 25 recorded runs with plan ID, model and UTC time. Use **Older** and **Newer** to move between pages. Select rows on one page and choose **Export selection…** to save metadata in a new JSON file. Changing pages clears the selection.
+
+To include stored answers, select the rows first, enable **Include saved answers in plaintext** and confirm the run IDs. This choice resets after a selection change or export attempt. Cancel either dialog to stop. No model is called.

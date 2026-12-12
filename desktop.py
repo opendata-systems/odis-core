@@ -13,6 +13,99 @@ from tkinter.scrolledtext import ScrolledText
 import odis
 
 
+class HistoryWindow(tk.Toplevel):
+    """Read-only run selection with explicit, per-export response consent."""
+
+    PAGE_SIZE = 25
+
+    def __init__(self, parent, command, rows):
+        super().__init__(parent)
+        self.title('ODIS · Recorded runs')
+        self.minsize(620, 360)
+        self.command = command
+        self.cursors = []
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(1, weight=1)
+        nav = ttk.Frame(self, padding=10)
+        nav.grid(row=0, columnspan=2, sticky='ew')
+        self.newer = ttk.Button(nav, text='Newer', command=self.previous)
+        self.newer.pack(side='left')
+        self.older = ttk.Button(nav, text='Older', command=self.next_page)
+        self.older.pack(side='left', padx=6)
+        self.status = ttk.Label(nav)
+        self.status.pack(side='right')
+        self.table = ttk.Treeview(self, columns=('id', 'plan', 'model', 'utc'),
+                                  show='headings', selectmode='extended', height=14)
+        for key, label, width in [('id', 'Run', 70), ('plan', 'Plan', 70),
+                                  ('model', 'Model', 230), ('utc', 'UTC', 180)]:
+            self.table.heading(key, text=label)
+            self.table.column(key, width=width, minwidth=60)
+        self.table.grid(row=1, column=0, sticky='nsew', padx=(10, 0))
+        scroll = ttk.Scrollbar(self, orient='vertical', command=self.table.yview)
+        scroll.grid(row=1, column=1, sticky='ns', padx=(0, 10))
+        self.table.configure(yscrollcommand=scroll.set)
+        actions = ttk.Frame(self, padding=10)
+        actions.grid(row=2, columnspan=2, sticky='ew')
+        self.include = tk.BooleanVar(self, False)
+        ttk.Checkbutton(actions, text='Include saved answers in plaintext',
+                        variable=self.include).pack(side='left')
+        self.save = ttk.Button(actions, text='Export selection…', command=self.export)
+        self.save.pack(side='right')
+        self.table.bind('<<TreeviewSelect>>', self.selection_changed)
+        self.render(rows)
+
+    def selection_changed(self, event=None):
+        self.include.set(False)
+        self.save.configure(state='normal' if self.table.selection() else 'disabled')
+
+    def render(self, rows):
+        self.table.delete(*self.table.get_children())
+        self.page = rows[:self.PAGE_SIZE]
+        for row in self.page:
+            self.table.insert('', 'end', iid=str(row['id']),
+                              values=(row['id'], row['plan_id'], row['model'], row['created_utc']))
+        self.table.yview_moveto(0)
+        self.newer.configure(state='normal' if self.cursors else 'disabled')
+        self.older.configure(state='normal' if len(rows) > self.PAGE_SIZE else 'disabled')
+        self.status.configure(text=f'Page {len(self.cursors) + 1} · {len(self.page)} runs')
+        self.selection_changed()
+
+    def fetch(self, before):
+        data = self.command('history', '--limit', str(self.PAGE_SIZE + 1), '--before', str(before))
+        return json.loads(data) if data else []
+
+    def next_page(self):
+        rows = self.fetch(self.page[-1]['id'])
+        if rows:
+            self.cursors.append(self.page[0]['id'] + 1)
+            self.render(rows)
+
+    def previous(self):
+        rows = self.fetch(self.cursors[-1])
+        if rows:
+            self.cursors.pop()
+            self.render(rows)
+
+    def export(self):
+        ids = self.table.selection()
+        if not ids:
+            return
+        extra = []
+        if self.include.get():
+            self.include.set(False)
+            if not messagebox.askyesno('Include saved answers?',
+                                       'Answers may quote notes. Save plaintext for runs ' +
+                                       ', '.join(ids) + '?', parent=self, default='no'):
+                return
+            extra.append('--include-response')
+        path = filedialog.asksaveasfilename(parent=self, title='Choose a new file',
+                                            defaultextension='.json', filetypes=[('JSON', '*.json')])
+        if path:
+            result = self.command('export', *ids, *extra, '--output', path)
+            if result:
+                self.status.configure(text=result)
+
+
 class Review:
     def __init__(self, root, home):
         self.home = home
@@ -105,9 +198,15 @@ class Review:
             self.show('Cannot preview this PNG. Check size and format.')
 
     def history(self):
-        data = self.command('history')
-        if data is not None:
-            self.show(data if data != '[]' else 'No recorded runs.')
+        data = self.command('history', '--limit', str(HistoryWindow.PAGE_SIZE + 1))
+        if data is None:
+            return
+        rows = json.loads(data)
+        if not rows:
+            self.show('No recorded runs.')
+            return
+        self.show('Review recorded runs in the history window.')
+        return HistoryWindow(self.output.winfo_toplevel(), self.command, rows)
 
     def preview(self):
         ids = [str(self.ids[i]) for i in self.notes.curselection()]

@@ -4,7 +4,14 @@ import http.client
 import json
 
 
+def check_model(model):
+    if (not model or len(model) > 128 or any(c.isspace() for c in model)
+            or model.lower().endswith((':cloud', '-cloud'))):
+        raise ValueError('Choose an installed local model name of 1–128 characters')
+
+
 def generate(model, prompt, *, image=None):
+    check_model(model)
     conn = http.client.HTTPConnection('127.0.0.1', 11434, timeout=90)
     try:
         request = dict(model=model, prompt=prompt, stream=False)
@@ -19,7 +26,8 @@ def generate(model, prompt, *, image=None):
         if len(raw) > 4_000_000:
             raise ValueError("Ollama response exceeds 4 MB")
         data = json.loads(raw)
-        if not isinstance(data, dict) or not isinstance(data.get('response'), str):
+        if (not isinstance(data, dict) or 'error' in data or data.get('done', True) is not True
+                or not isinstance(data.get('response'), str) or not data['response'].strip()):
             raise ValueError('Unexpected Ollama response')
         return data['response']
     finally:

@@ -36,12 +36,24 @@ A single question and rebuilt PNG require request-specific approval. The CLI kee
 
 The clear-responses command previews selected runs and clears only answer text after confirmation. Metadata and IDs survive. Unknown IDs abort the transaction.
 
-## Next · Local model verification before release
+## Pending before release · Local model verification
 
 Run both LiveOllama tests with verified local text and vision models. Record the outcome before tagging. The stub tests cannot establish model compatibility.
 
 ```sh
-ODIS_TEST_LOCAL_MODEL=TEXT_MODEL ODIS_TEST_LOCAL_VISION_MODEL=VISION_MODEL python3 -m unittest -v test_transport.LiveOllama
+ODIS_TEST_LOCAL_MODEL=TEXT_MODEL ODIS_TEST_LOCAL_VISION_MODEL=VISION_MODEL python3 verify_models.py
 ```
 
 Use already installed offline models. Both cases must run without skips. If either fails, fix the adapter or document the supported model requirements before a release. Do not publish local prompts, responses, paths or machine identifiers.
+
+## 0.8.2 · Strict verification
+
+The release check fails on absent configuration, skipped cases or incomplete replies. Real-model verification remains pending until both models are available offline.
+
+## Next · 0.9.0 · History and export
+
+Reach recorded runs older than 50 with stable pagination. Allow selected JSON exports to a new local file without overwriting existing data. Keep answer inclusion opt-in.
+
+## 0.9.1 · Desktop history
+
+Use the same pagination and selection in Tk. Review metadata before exporting. Keep desktop inference disabled.

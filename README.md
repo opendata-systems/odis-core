@@ -1,5 +1,5 @@
 # ODIS Core
-**OpenData Intelligence System** · 0.8.1 · [Русский](README.ru.md)
+**OpenData Intelligence System** · 0.8.2 · [Русский](README.ru.md)
 
 A small local notebook for exploring how much context an AI assistant needs. Choose a note, inspect it offline, then decide whether a local model may read it.
 
@@ -132,3 +132,13 @@ For an optional synthetic red-square smoke test, use `ODIS_TEST_LOCAL_VISION_MOD
 Run `python3 odis.py clear-responses 1 3` to see which of the selected **run IDs** have answers. No answer text is printed. After checking the IDs, run `python3 odis.py clear-responses 1 3 --confirm` to replace those answers with SQL NULL. This cannot be undone in ODIS. Metadata, plans and notes stay intact. Export with `--include-response` will show null for cleared answers.
 
 Choose 1–50 distinct existing run IDs. An unknown or repeated ID cancels the whole change. This is logical deletion. It does not erase old exports, backups or residual data on disk.
+
+## 0.8.2 · Verify local models before release
+
+On an offline Ollama installation, replace both placeholders with installed model names and run from the source tree.
+
+```sh
+ODIS_TEST_LOCAL_MODEL=TEXT_MODEL ODIS_TEST_LOCAL_VISION_MODEL=VISION_MODEL python3 verify_models.py
+```
+
+The command checks both names first, then uses a synthetic text request and a generated red square. It prints no replies. Exit 0 requires two nonempty replies without skips, 1 means incomplete tests and 2 means missing or invalid configuration. This checks transport, not accuracy. The adapter rejects blank replies, explicit errors, incomplete responses and names ending in `:cloud` or `-cloud` for text and images alike. Check aliases and server settings yourself.

@@ -53,7 +53,8 @@ class Transport(unittest.TestCase):
         self.assertEqual(self.request(b'{"response":"hello"}'), 'hello')
 
     def test_invalid(self):
-        for payload in (b'not json', b'{"response":false}'):
+        for payload in (b'not json', b'{"response":false}', b'{"response":" "}',
+                        b'{"response":"partial","done":false}', b'{"response":"a","error":"bad"}'):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 self.request(payload)
 

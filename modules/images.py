@@ -5,6 +5,8 @@ import json
 import struct
 import zlib
 
+from modules.ollama import check_model
+
 LIMIT = 4 * 1024 * 1024
 SIGNATURE = b'\x89PNG\r\n\x1a\n'
 
@@ -16,8 +18,7 @@ class Snapshot:
     data: bytes
 
     def review(self, model, question):
-        if not model.strip() or len(model) > 128 or model.lower().endswith((':cloud', '-cloud')):
-            raise ValueError('Choose an installed local model name of 1–128 characters')
+        check_model(model)
         if not question.strip() or len(question.encode()) > 32768:
             raise ValueError('Specify a nonempty question up to 32 KiB')
         request = dict(image=self.describe(), model=model, prompt=question)

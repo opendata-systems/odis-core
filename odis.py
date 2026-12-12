@@ -10,7 +10,7 @@ import sys
 from modules import REGISTRY, documents, plans, history, coordinator, images
 from modules.ollama import generate
 
-VERSION = '0.8.1'
+VERSION = '0.8.2'
 
 
 def run(db, args):

@@ -26,3 +26,21 @@ class Window(unittest.TestCase):
             view.history()
             self.assertIn('No recorded runs', view.output.get('1.0', 'end'))
             generate.assert_not_called()
+
+    def test_png_preview(self):
+        import desktop
+        from test_images import png
+        root = desktop.tk.Tk()
+        self.addCleanup(root.destroy)
+        with tempfile.TemporaryDirectory() as tmp, patch('odis.generate') as generate:
+            view = desktop.Review(root, Path(tmp))
+            sample = Path(tmp) / 'sample.png'
+            sample.write_bytes(png())
+            with patch('desktop.filedialog.askopenfilename', return_value=str(sample)):
+                view.image()
+            self.assertEqual(view.thumbnail.width(), 1)
+            self.assertIn('sha256', view.output.get('1.0', 'end'))
+            self.assertEqual(view.ids, [])
+            view.history()
+            self.assertIsNone(view.thumbnail)
+            generate.assert_not_called()

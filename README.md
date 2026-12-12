@@ -1,5 +1,5 @@
 # ODIS Core
-**OpenData Intelligence System** · 0.6.0 · [Русский](README.ru.md)
+**OpenData Intelligence System** · 0.7.0 · [Русский](README.ru.md)
 
 A small local notebook for exploring how much context an AI assistant needs. Choose a note, inspect it offline, then decide whether a local model may read it.
 
@@ -41,7 +41,7 @@ Use the host CLI for Ollama. The container has its own loopback interface.
 
 ## Status
 
-Research prototype. Multimodal input, distributed execution and autonomous tools are future work. Code licensed under [Apache-2.0](LICENSE).
+Research prototype. Local vision inference, distributed execution and autonomous tools are future work. Code licensed under [Apache-2.0](LICENSE).
 
 ## Local document search
 
@@ -107,3 +107,9 @@ Choose 1–8 distinct plans. The CLI checks every plan offline, then prints one 
 Each successful step prints one JSON line on stdout. Unicode is escaped in this mode. Answers never feed the next plan. History options apply to the entire sequence. Use `--record` for metadata and add `--save-response` for plaintext answers. Completed steps survive cancellation. Resume by listing only the remaining IDs.
 
 To test a verified local installation with a synthetic prompt, run `ODIS_TEST_LOCAL_MODEL=MODEL python3 -m unittest -v test_transport.LiveOllama`. The default suite skips this check.
+
+## 0.7.0 · Offline PNG review
+
+Use `python3 odis.py image-preview sample.png` for a JSON description or **Preview PNG** in the desktop window for a thumbnail. Use non-interlaced 8-bit RGB/RGBA PNG without a palette, animation or color key, up to 2048 pixels per side and 4 MiB before and after rebuilding.
+
+The size and SHA-256 describe the rebuilt PNG after metadata removal and recompression. Colors can differ without a color profile. A thumbnail can miss details and transparent pixels can still contain data. Inspect the original yourself. Preview makes no model request and stores no image, path or digest in the notebook.

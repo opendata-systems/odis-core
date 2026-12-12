@@ -24,6 +24,10 @@ The Ollama adapter is isolated from CLI approval and desktop review.
 
 The CLI preflights plans, requires approval for each request and stops on cancellation or error. Each approved success commits independently. No schema change. Run test_transport.LiveOllama with ODIS_TEST_LOCAL_MODEL on a machine with a verified local model before tagging.
 
-## Next · 0.7.0 · Local image review
+## 0.7.0 · Local image review
 
-Start with an offline preview of one explicitly selected image. Show format, size, dimensions and SHA-256 before any inference. Keep bytes in memory only. Never store paths or pixels in the database, audit or exports. Require fresh approval bound to the image bytes, model and prompt before adding local vision inference.
+Offline PNG review shows a thumbnail in Tk and snapshot metadata in the CLI. The normalized image stays in memory. No paths or pixels enter the database, audit or exports.
+
+## Next · 0.8.0 · Local vision
+
+Review a single PNG and question together. Bind approval to the rebuilt bytes, model and prompt. Recheck before sending to a local vision model. Keep requests and replies ephemeral and verify the loopback payload with synthetic data.

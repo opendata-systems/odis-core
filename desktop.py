@@ -29,7 +29,8 @@ class Review:
         panel.rowconfigure(1, weight=1)
         bar = ttk.Frame(panel)
         bar.grid(row=0, columnspan=2, sticky='ew', pady=(0, 12))
-        for label, callback in [('Import file', self.pick), ('Refresh', self.refresh),
+        for label, callback in [('Import file', self.pick), ('Preview PNG', self.image),
+                                ('Refresh', self.refresh),
                                 ('History', self.history)]:
             ttk.Button(bar, text=label, command=callback).pack(side='left', padx=3)
         ttk.Label(bar, text='Local review only · No model requests').pack(side='right')
@@ -51,6 +52,7 @@ class Review:
         self.refresh()
 
     def show(self, text):
+        self.thumbnail = None
         self.output.configure(state='normal')
         self.output.delete('1.0', 'end')
         self.output.insert('1.0', text)
@@ -85,6 +87,22 @@ class Review:
         path = filedialog.askopenfilename(filetypes=[('Text and Markdown', '*.txt *.md')])
         if path and self.command('import', path) is not None:
             self.refresh()
+
+    def image(self):
+        path = filedialog.askopenfilename(filetypes=[('PNG', '*.png')])
+        if not path:
+            return
+        try:
+            snapshot = odis.images.load(Path(path))
+            photo = tk.PhotoImage(master=self.output, data=snapshot.data, format='png')
+            scale = (max(snapshot.width, snapshot.height) + 319) // 320
+            self.show(json.dumps(snapshot.describe(), indent=2) + '\n')
+            self.thumbnail = photo.subsample(scale)
+            self.output.configure(state='normal')
+            self.output.image_create('end', image=self.thumbnail)
+            self.output.configure(state='disabled')
+        except (OSError, ValueError, tk.TclError):
+            self.show('Cannot preview this PNG. Check size and format.')
 
     def history(self):
         data = self.command('history')

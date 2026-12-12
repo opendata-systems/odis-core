@@ -1,15 +1,16 @@
 """ODIS Core · private notebook and local inference."""
 import argparse
 import http.client
+import json
 import os
 from pathlib import Path
 import sqlite3
 import sys
 
-from modules import REGISTRY, documents, plans, history, coordinator
+from modules import REGISTRY, documents, plans, history, coordinator, images
 from modules.ollama import generate
 
-VERSION = '0.6.0'
+VERSION = '0.7.0'
 
 
 def run(db, args):
@@ -61,6 +62,7 @@ def main(argv=None):
     p.add_argument('--version', action='version', version=VERSION)
     p.add_argument('--home', type=Path, default=Path(os.getenv('ODIS_HOME', '~/.odis')).expanduser())
     sub = p.add_subparsers(dest='action', required=True)
+    sub.add_parser('image-preview', help='Inspect a PNG offline').add_argument('path', type=Path)
     sub.add_parser('add').add_argument('text')
     sub.add_parser('import').add_argument('path', type=Path)
     search = sub.add_parser('search')
@@ -96,6 +98,13 @@ def main(argv=None):
     ask.add_argument('--model', required=True)
     ask.add_argument('--allow-local', action='store_true')
     args = p.parse_args(argv)
+    if args.action == 'image-preview':
+        try:
+            print(json.dumps(images.load(args.path).describe(), indent=2))
+            return 0
+        except (ValueError, OSError) as exc:
+            print('Cannot read PNG' if isinstance(exc, OSError) else exc, file=sys.stderr)
+            return 1
     args.home.mkdir(mode=0o700, parents=True, exist_ok=True)
     db = sqlite3.connect(args.home / 'memory.sqlite3')
     try:

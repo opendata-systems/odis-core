@@ -1,5 +1,8 @@
 """Explicit local history for successful, approved plan runs."""
 import json
+import os
+from pathlib import Path
+import tempfile
 
 
 def initialize(db):
@@ -29,16 +32,51 @@ def clear_responses(db, ids, confirm=False):
     return json.dumps({'mode': 'cleared' if confirm else 'preview', 'run_ids': affected})
 
 
-def records(db, ids=None, include_response=False):
+def _rows(db, ids, include_response, before=None, limit=50):
     columns = 'id,plan_id,model,created_utc'
-    if include_response:
-        columns += ',response'
     if ids is None:
-        cursor = db.execute(f'SELECT {columns} FROM runs ORDER BY id DESC LIMIT 50')
+        if not 1 <= limit <= 50 or (before is not None and before < 1):
+            raise ValueError('Use a limit of 1–50 and a positive cursor')
+        params = () if before is None else (before,)
+        where = '' if before is None else 'WHERE id < ?'
+        cursor = db.execute(f'SELECT {columns} FROM runs {where} ORDER BY id DESC LIMIT ?',
+                            (*params, limit))
     else:
+        if include_response:
+            columns += ',response'
         slots = _slots(ids)
         cursor = db.execute(f'SELECT {columns} FROM runs WHERE id IN ({slots}) ORDER BY id', ids)
-    rows = [dict(zip(columns.split(','), row)) for row in cursor]
-    if ids is not None and len(rows) != len(ids):
+    names = columns.split(',')
+    count = 0
+    for row in cursor:
+        count += 1
+        yield dict(zip(names, row))
+    if ids is not None and count != len(ids):
         raise ValueError('Unknown run ID')
+
+
+def records(db, ids=None, include_response=False, *, before=None, limit=50):
+    rows = list(_rows(db, ids, include_response, before, limit))
     return json.dumps(rows, ensure_ascii=False, indent=2)
+
+
+def export_file(db, ids, include_response, path):
+    """Publish a complete JSON array without replacing an existing destination."""
+    if path.suffix.lower() != '.json':
+        raise ValueError('Choose a new .json file')
+    _slots(ids)
+    with tempfile.TemporaryDirectory(dir=path.parent, prefix='.odis-') as folder:
+        staged = Path(folder) / 'runs.json'
+        with open(staged, 'x', encoding='utf-8',
+                         opener=lambda name, flags: os.open(name, flags, 0o600)) as out:
+            out.write('[\n')
+            for index, row in enumerate(_rows(db, ids, include_response)):
+                if index:
+                    out.write(',\n')
+                json.dump(row, out, ensure_ascii=False)
+            out.write('\n]\n')
+        try:
+            os.link(staged, path)
+        except FileExistsError:
+            raise ValueError('Destination exists. Choose a new .json file.') from None
+    return f'Exported {len(ids)} run(s)'

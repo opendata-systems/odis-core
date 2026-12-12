@@ -50,10 +50,10 @@ Use already installed offline models. Both cases must run without skips. If eith
 
 The release check fails on absent configuration, skipped cases or incomplete replies. Real-model verification remains pending until both models are available offline.
 
-## Next · 0.9.0 · History and export
+## 0.9.0 · History and export
 
-Reach recorded runs older than 50 with stable pagination. Allow selected JSON exports to a new local file without overwriting existing data. Keep answer inclusion opt-in.
+History supports an exclusive ID cursor. Selected runs can be streamed into a new JSON file with explicit consent for answers.
 
-## 0.9.1 · Desktop history
+## Next · 0.9.1 · Desktop history
 
 Use the same pagination and selection in Tk. Review metadata before exporting. Keep desktop inference disabled.

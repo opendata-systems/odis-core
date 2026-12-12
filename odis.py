@@ -10,15 +10,17 @@ import sys
 from modules import REGISTRY, documents, plans, history, coordinator, images
 from modules.ollama import generate
 
-VERSION = '0.8.2'
+VERSION = '0.9.0'
 
 
 def run(db, args):
     if args.action == 'history':
-        return history.records(db)
+        return history.records(db, before=args.before, limit=args.limit)
     if args.action == 'clear-responses':
         return history.clear_responses(db, args.ids, args.confirm)
     if args.action == 'export':
+        if args.output is not None:
+            return history.export_file(db, args.ids, args.include_response, args.output)
         return history.records(db, args.ids, args.include_response)
     if args.action == 'plan':
         return plans.create(db, args.task, args.model, args.ids)
@@ -92,12 +94,15 @@ def main(argv=None):
         command.add_argument('--allow-local', action='store_true')
         command.add_argument('--record', action='store_true')
         command.add_argument('--save-response', action='store_true')
-    sub.add_parser('history')
+    listing = sub.add_parser('history')
+    listing.add_argument('--before', type=int, help='Only runs with IDs below this value')
+    listing.add_argument('--limit', type=int, default=50, help='Page size (1–50)')
     clear = sub.add_parser('clear-responses', allow_abbrev=False,
                            help='Preview removing saved answers while keeping run metadata')
     clear.add_argument('ids', type=int, nargs='+')
     clear.add_argument('--confirm', action='store_true', help='Clear selected answers now')
-    export = sub.add_parser('export')
+    export = sub.add_parser('export', allow_abbrev=False)
+    export.add_argument('--output', type=Path, help='Write to a new .json file instead of stdout')
     export.add_argument('ids', type=int, nargs='+')
     export.add_argument('--include-response', action='store_true')
     sub.add_parser('list')

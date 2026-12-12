@@ -1,5 +1,5 @@
 # ODIS Core
-**OpenData Intelligence System** · 0.8.2 · [Русский](README.ru.md)
+**OpenData Intelligence System** · 0.9.0 · [Русский](README.ru.md)
 
 A small local notebook for exploring how much context an AI assistant needs. Choose a note, inspect it offline, then decide whether a local model may read it.
 
@@ -142,3 +142,15 @@ ODIS_TEST_LOCAL_MODEL=TEXT_MODEL ODIS_TEST_LOCAL_VISION_MODEL=VISION_MODEL pytho
 ```
 
 The command checks both names first, then uses a synthetic text request and a generated red square. It prints no replies. Exit 0 requires two nonempty replies without skips, 1 means incomplete tests and 2 means missing or invalid configuration. This checks transport, not accuracy. The adapter rejects blank replies, explicit errors, incomplete responses and names ending in `:cloud` or `-cloud` for text and images alike. Check aliases and server settings yourself.
+
+## 0.9.0 · Browse older runs and save JSON
+
+```sh
+python3 odis.py history --limit 20
+python3 odis.py history --before 81 --limit 20
+python3 odis.py export 41 57 --output selected.json
+```
+
+Replace 81 with the last run ID on the previous page. Each page shows 1–50 metadata rows, newest first, excluding the cursor. New runs do not shift older pages. Without options, history still shows up to 50 rows.
+
+Export accepts 1–50 distinct existing IDs. Without `--output` it prints JSON as before. Choose a new .json file in an existing local directory that supports hard links. ODIS writes one row at a time in a temporary directory and links the finished file into place without overwriting a destination. Only add `--include-response` if you intend to save plaintext answers. Keep exports outside public repositories and synced folders.

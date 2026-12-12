@@ -9,7 +9,7 @@ import sys
 
 from modules import REGISTRY, documents, plans
 
-VERSION = '0.3.0'
+VERSION = '0.3.1'
 
 
 def generate(model, prompt):
@@ -20,7 +20,10 @@ def generate(model, prompt):
         response = conn.getresponse()
         if response.status != 200:
             raise ValueError(f'Ollama HTTP {response.status}. Check the installed model name.')
-        data = json.loads(response.read(4_000_000))
+        raw = response.read(4_000_001)
+        if len(raw) > 4_000_000:
+            raise ValueError("Ollama response exceeds 4 MB")
+        data = json.loads(raw)
         if not isinstance(data, dict) or not isinstance(data.get('response'), str):
             raise ValueError('Unexpected Ollama response')
         return data['response']

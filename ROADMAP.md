@@ -6,7 +6,7 @@ Saved plans reference existing notes. Summary and comparison templates run only 
 
 ## 0.3.1 · Integration coverage
 
-Exercise the HTTP client against an isolated loopback stub. Cover timeout, malformed response and failed requests without saving content. Keep a live Ollama smoke test optional.
+The suite uses a loopback stub for HTTP round trips, invalid JSON and oversized replies. A simulated timeout checks audit behavior. Live Ollama verification is still pending.
 
 ## 0.4 · Research history
 

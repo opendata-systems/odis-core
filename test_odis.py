@@ -104,3 +104,15 @@ class Notebook(unittest.TestCase):
         for ids in [('1',), ('1', '1'), ('1', '3'), ('1', '2')]:
             self.call('plan', 'compare', *ids, '--model', 'demo', code=1)
         self.assertFalse(self.call('plans').strip())
+
+    @patch('odis.http.client.HTTPConnection')
+    def test_timeout_after_approval(self, connection):
+        self.call('add', 'private text')
+        digest = json.loads(self.call('plan', 'summary', '1', '--model', 'test'))['sha256']
+        connection.return_value.getresponse.side_effect = TimeoutError('timed out')
+        self.call('run', '1', '--allow-local', '--approve', digest, code=1)
+        connection.return_value.close.assert_called_once()
+        log = self.call('audit')
+        self.assertIn('run  error', log)
+        self.assertNotIn('private text', log)
+        self.assertNotIn(digest, log)

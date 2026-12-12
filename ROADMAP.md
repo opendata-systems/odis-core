@@ -20,6 +20,10 @@ The desktop window handles source selection, request review and history.
 
 The Ollama adapter is isolated from CLI approval and desktop review.
 
-## Next · 0.6.0
+## 0.6.0 · Sequential review
 
-Add a local task coordinator for reviewed sequential plans. Require approval per request, stop after errors and test cancellation. Define preview and storage behavior before adding multimodal inputs.
+The CLI preflights plans, requires approval for each request and stops on cancellation or error. Each approved success commits independently. No schema change. Run test_transport.LiveOllama with ODIS_TEST_LOCAL_MODEL on a machine with a verified local model before tagging.
+
+## Next · 0.7.0 · Local image review
+
+Start with an offline preview of one explicitly selected image. Show format, size, dimensions and SHA-256 before any inference. Keep bytes in memory only. Never store paths or pixels in the database, audit or exports. Require fresh approval bound to the image bytes, model and prompt before adding local vision inference.

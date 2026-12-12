@@ -44,9 +44,9 @@ def create(db, task, model, ids):
     return preview(key, model, prompt, digest)
 
 
-def preview(key, model, prompt, digest):
+def preview(key, model, prompt, digest, *, ascii_only=False):
     return json.dumps(dict(plan=key, model=model, prompt=prompt, sha256=digest),
-                      ensure_ascii=False, indent=2)
+                      ensure_ascii=ascii_only, indent=2)
 
 
 def load(db, key):

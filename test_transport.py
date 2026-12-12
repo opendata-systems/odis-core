@@ -53,3 +53,13 @@ class Transport(unittest.TestCase):
     def test_overflow(self):
         with self.assertRaisesRegex(ValueError, '4 MB'):
             self.request(b'{"response":"ok"}'.ljust(4_000_001))
+
+
+class LiveOllama(unittest.TestCase):
+    def test_installed_model(self):
+        import os
+        model = os.getenv('ODIS_TEST_LOCAL_MODEL')
+        if not model:
+            self.skipTest('Set ODIS_TEST_LOCAL_MODEL to opt in to local inference')
+        reply = odis.generate(model, 'Reply with the word ODIS.')
+        self.assertTrue(reply.strip(), 'Empty model reply')

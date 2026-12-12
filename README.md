@@ -1,5 +1,5 @@
 # ODIS Core
-**OpenData Intelligence System** · 0.5.1 · [Русский](README.ru.md)
+**OpenData Intelligence System** · 0.6.0 · [Русский](README.ru.md)
 
 A small local notebook for exploring how much context an AI assistant needs. Choose a note, inspect it offline, then decide whether a local model may read it.
 
@@ -93,3 +93,17 @@ History lists the last 50 runs. Export accepts 1–50 distinct run IDs and print
 Run `python3 desktop.py` on a computer with Tk and a graphical display. Import text, select notes, choose a task and enter a model name. Save plan & preview stores the plan locally. History shows recorded metadata. Use the CLI to approve inference. The desktop window does not call models. Docker remains CLI-only.
 
 In 0.5.1 the Ollama HTTP client lives in modules/ollama.py. The CLI still checks approval before calling generate(model, prompt). No remote fallback is configured.
+
+## 0.6.0 · Sequential review
+
+Create a second plan with `python3 odis.py plan summary 1 --model MODEL`. For plans 1 and 2 run
+
+```sh
+python3 odis.py sequence 1 2 --allow-local
+```
+
+Choose 1–8 distinct plans. The CLI checks every plan offline, then prints one preview at a time to stderr. Read each prompt and paste its full SHA-256 at the prompt. Enter without a digest, EOF or Ctrl+C stops the sequence (exit 130). A mismatch, changed source or model error stops further requests. An already sent request cannot be recalled.
+
+Each successful step prints one JSON line on stdout. Unicode is escaped in this mode. Answers never feed the next plan. History options apply to the entire sequence. Use `--record` for metadata and add `--save-response` for plaintext answers. Completed steps survive cancellation. Resume by listing only the remaining IDs.
+
+To test a verified local installation with a synthetic prompt, run `ODIS_TEST_LOCAL_MODEL=MODEL python3 -m unittest -v test_transport.LiveOllama`. The default suite skips this check.

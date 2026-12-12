@@ -6,10 +6,10 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from modules import REGISTRY, documents, plans, history
+from modules import REGISTRY, documents, plans, history, coordinator
 from modules.ollama import generate
 
-VERSION = '0.5.1'
+VERSION = '0.6.0'
 
 
 def run(db, args):
@@ -22,19 +22,16 @@ def run(db, args):
     if args.action == 'plans':
         rows = db.execute('SELECT id,created,task,note_ids FROM plans ORDER BY id DESC LIMIT 50')
         return '\n'.join(f'{i}  {ts}  {task}  {ids}' for i, ts, task, ids in rows)
-    if args.action in ('preview', 'run'):
-        model, prompt, digest = plans.load(db, args.id)
-        if args.action == 'preview':
-            return plans.preview(args.id, model, prompt, digest)
-        if not args.allow_local or args.approve != digest:
-            raise PermissionError('Use --allow-local and --approve with the full preview SHA-256')
+    if args.action == 'preview':
+        return plans.preview(args.id, *plans.load(db, args.id))
+    if args.action in ('run', 'sequence'):
+        if not args.allow_local:
+            raise PermissionError('Local inference requires --allow-local')
         if args.save_response and not args.record:
             raise ValueError('--save-response requires --record')
-        answer = generate(model, prompt)
-        if args.record:
-            db.execute('INSERT INTO runs(plan_id,model,response) VALUES (?,?,?)',
-                       (args.id, model, answer if args.save_response else None))
-        return answer
+        if args.action == 'sequence':
+            return coordinator.sequence(db, args.ids, generate, args.record, args.save_response)
+        return coordinator.execute(db, args.id, args.approve, generate, args.record, args.save_response)
     if args.action == 'import':
         return documents.ingest(db, args.path)
     if args.action == 'search':
@@ -78,9 +75,12 @@ def main(argv=None):
     execute = sub.add_parser('run', help='Send a reviewed plan to local Ollama')
     execute.add_argument('id', type=int)
     execute.add_argument('--approve', help='Full SHA-256 from preview')
-    execute.add_argument('--allow-local', action='store_true')
-    execute.add_argument('--record', action='store_true')
-    execute.add_argument('--save-response', action='store_true')
+    sequence = sub.add_parser('sequence', help='Review and approve plans one at a time')
+    sequence.add_argument('ids', type=int, nargs='+')
+    for command in (execute, sequence):
+        command.add_argument('--allow-local', action='store_true')
+        command.add_argument('--record', action='store_true')
+        command.add_argument('--save-response', action='store_true')
     sub.add_parser('history')
     export = sub.add_parser('export')
     export.add_argument('ids', type=int, nargs='+')
@@ -108,6 +108,12 @@ def main(argv=None):
         history.initialize(db)
         try:
             output = run(db, args)
+        except coordinator.Cancelled:
+            db.rollback()
+            db.execute("INSERT INTO audit(action,result) VALUES ('sequence','cancelled')")
+            db.commit()
+            print('Sequence cancelled', file=sys.stderr)
+            return 130
         except (ValueError, OSError, http.client.HTTPException, OverflowError) as exc:
             db.rollback()
             result = 'denied' if isinstance(exc, PermissionError) else 'error'
@@ -117,7 +123,8 @@ def main(argv=None):
             return 1
         db.execute("INSERT INTO audit(action,result) VALUES (?, 'ok')", (args.action,))
         db.commit()
-        print(output)
+        if output is not None:
+            print(output)
         return 0
     finally:
         db.close()

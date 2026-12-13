@@ -686,6 +686,17 @@ ODIS recognizes gzip from its header rather than its filename. Both compressed s
 
 **Log summary…**, **Compare to baseline…** and **Compare to access baseline…** now list `.gz` and `.gzip` files directly. The existing review windows display only the safe compression metadata, counts, deltas and exact compressed-source digest. Digest-bound export is rejected if the compressed file changes after review; no decompressed content, source path, background read or model call is added.
 
+## 0.43.0 · Journald JSON priority severity
+
+ODIS now classifies JSON Lines produced by `journalctl -o json` from the structured `PRIORITY` field:
+
+```sh
+journalctl -o json --since today > ./journal-snapshot.jsonl
+python3 odis.py log-summary ./journal-snapshot.jsonl
+```
+
+Integer or one-character string priorities 0–7 use the standard syslog mapping: 0–2 critical, 3 error, 4 warning, 5–6 info and 7 debug. A recognized existing `level`, `severity`, `log.level` or nested `log.level` remains first for compatibility. Invalid values and booleans use the previous lexical fallback. ODIS returns only aggregate counts and source metadata, never journal fields, unit names, identities or messages; use an approved stable snapshot rather than a live stream.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

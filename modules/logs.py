@@ -37,6 +37,25 @@ def _normalize_level(value):
     return None
 
 
+def _priority_level(value):
+    """Normalize a journald PRIORITY value without accepting booleans."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        priority = value
+    elif isinstance(value, str) and re.fullmatch(r'[0-7]', value):
+        priority = int(value)
+    else:
+        return None
+    if priority <= 2:
+        return 'critical'
+    if priority == 3:
+        return 'error'
+    if priority == 4:
+        return 'warning'
+    if priority <= 6:
+        return 'info'
+    return 'debug'
+
+
 def _structured_level(line):
     if not line.lstrip().startswith(b'{'):
         return None
@@ -54,7 +73,7 @@ def _structured_level(line):
         level = _normalize_level(candidate)
         if level is not None:
             return level
-    return None
+    return _priority_level(record.get('PRIORITY'))
 
 
 def _syslog_level(line):

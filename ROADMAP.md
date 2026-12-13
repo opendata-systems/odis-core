@@ -317,3 +317,7 @@ All offline severity and HTTP access summary, check, comparison and export paths
 ## 0.42.1 · Desktop gzip log review
 
 The local current-log and severity or HTTP baseline selectors explicitly include gzip files. Review windows show only the inherited compression metadata, content-free counts and exact source digest, while protected exports remain bound to the compressed source and are refused after any source change.
+
+## 0.43.0 · Journald JSON priority severity
+
+Valid JSON object lines from `journalctl -o json` accept `PRIORITY` as an integer or one-character string from 0 through 7. It maps through the existing syslog severity classes before lexical message scanning, while a recognized existing named level retains precedence and invalid or boolean priorities preserve the prior fallback without returning any journal field or message.

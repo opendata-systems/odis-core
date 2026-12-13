@@ -137,6 +137,29 @@ class LogSummary(unittest.TestCase):
             self.assertNotIn('private-token', output)
             self.assertNotIn(str(path), output)
 
+    def test_journald_json_priority_precedes_message_words(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            path = folder / 'journal-private.jsonl'
+            content = (
+                b'{"PRIORITY":"2","MESSAGE":"INFO private-user"}\n'
+                b'{"PRIORITY":3,"MESSAGE":"ordinary private-token"}\n'
+                b'{"PRIORITY":"4","MESSAGE":"FATAL text"}\n'
+                b'{"PRIORITY":"6","MESSAGE":"ERROR text"}\n'
+                b'{"PRIORITY":7,"MESSAGE":"WARNING text"}\n'
+                b'{"PRIORITY":"8","MESSAGE":"ERROR fallback"}\n'
+                b'{"PRIORITY":true,"MESSAGE":"INFO fallback"}\n')
+            path.write_bytes(content)
+            output = self.cli(folder / 'unused', 'log-summary', path)
+            result = json.loads(output)
+            self.assertEqual(result['levels'], {
+                'critical': 1, 'error': 2, 'warning': 1,
+                'info': 2, 'debug': 1, 'unknown': 0,
+            })
+            self.assertNotIn('private-user', output)
+            self.assertNotIn('private-token', output)
+            self.assertNotIn(str(path), output)
+
     def test_rfc_syslog_priority_precedes_message_words(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

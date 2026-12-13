@@ -328,6 +328,37 @@ class Window(unittest.TestCase):
             self.assertEqual(
                 json.loads(firewall_target.read_text('utf8')), firewall_summary)
             self.assertTrue(Path(str(firewall_target) + '.sha256').is_file())
+            firewall_baseline = folder / 'baseline-firewall.log'
+            firewall_baseline.write_text(
+                'kernel: [UFW ALLOW] SRC=192.0.2.10 DPT=443\n'
+                'kernel: [UFW REJECT] SRC=192.0.2.11 DPT=25\n',
+                encoding='utf8')
+            with patch('desktop.filedialog.askopenfilename',
+                       return_value=str(firewall_baseline)) as dialog:
+                firewall_comparison = firewall.compare()
+            self.assertIn('*.gz', dialog.call_args.kwargs['filetypes'][0][1])
+            root.update()
+            firewall_comparison_details = firewall_comparison.details.get(
+                '1.0', 'end')
+            firewall_report = json.loads(firewall_comparison_details)
+            self.assertTrue(firewall_report['changed'])
+            self.assertEqual(firewall_report['firewall_deltas']['allow'], 0)
+            self.assertEqual(firewall_report['firewall_deltas']['block'], 1)
+            self.assertEqual(firewall_report['firewall_deltas']['reject'], -1)
+            self.assertEqual(firewall_report['firewall_deltas']['unknown'], 6)
+            self.assertNotIn('192.0.2.', firewall_comparison_details)
+            self.assertNotIn('DPT', firewall_comparison_details)
+            self.assertNotIn(str(firewall_baseline), firewall_comparison_details)
+            firewall_comparison_target = folder / 'firewall-comparison.json'
+            firewall_comparison.checksum.set(True)
+            with patch('desktop.filedialog.asksaveasfilename',
+                       return_value=str(firewall_comparison_target)):
+                firewall_comparison.export_button.invoke()
+            self.assertEqual(
+                json.loads(firewall_comparison_target.read_text('utf8')),
+                firewall_report)
+            self.assertTrue(
+                Path(str(firewall_comparison_target) + '.sha256').is_file())
             auth_baseline = folder / 'baseline-auth.log'
             auth_baseline.write_text(
                 'host sshd: Accepted publickey for baseline-user from 192.0.2.8\n'
@@ -452,6 +483,16 @@ class Window(unittest.TestCase):
                     'Firewall log file changed since review',
                     error.call_args.args[1])
             self.assertFalse(changed_firewall.exists())
+            changed_firewall_comparison = folder / 'changed-firewall-comparison.json'
+            with patch('desktop.filedialog.asksaveasfilename',
+                       return_value=str(changed_firewall_comparison)), \
+                    patch('desktop.messagebox.showerror') as error:
+                firewall_comparison.export_button.invoke()
+                error.assert_called_once()
+                self.assertIn(
+                    'Current firewall log changed since review',
+                    error.call_args.args[1])
+            self.assertFalse(changed_firewall_comparison.exists())
             changed_auth_comparison = folder / 'changed-auth-comparison.json'
             with patch('desktop.filedialog.asksaveasfilename',
                        return_value=str(changed_auth_comparison)), \

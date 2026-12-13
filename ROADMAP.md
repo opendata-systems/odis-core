@@ -373,3 +373,7 @@ The offline CLI compares an approved baseline and current UFW log using only sou
 ## 0.49.1 · Machine-readable UFW regression check
 
 The comparison CLI exits with status 2 when any explicitly selected UFW action increase exceeds its non-negative allowance. At least one allow, block, reject, audit or unknown increase limit is required because firewall traffic has no safe universal baseline; known baseline actions alone do not trigger attention, status 0 means configured increases pass and 1 means missing or invalid limits, invalid input or runtime failure.
+
+## 0.49.2 · Desktop UFW comparison review
+
+The local firewall-summary window explicitly selects a plain or gzip baseline and opens the same content-free action comparison. Protected export is bound to both displayed source digests and is refused if either log changes, with optional checksum output and no interface, address, port, protocol, packet field, message, path, background read or model call.

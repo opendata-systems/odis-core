@@ -829,6 +829,10 @@ python3 odis.py firewall-log-compare-check ./baseline-ufw.log ./current-ufw.log 
 
 At least one `--max-allow-increase`, `--max-block-increase`, `--max-reject-increase`, `--max-audit-increase` or `--max-unknown-increase` is required. The command prints the content-free comparison and exits `2` when a configured increase is exceeded, `0` when all selected allowances pass, and `1` for missing or negative allowances, invalid input or a runtime error. Existing baseline actions alone do not trigger attention; the result remains an operational signal rather than an incident verdict.
 
+## 0.49.2 · Desktop UFW comparison review
+
+In **UFW summary…**, choose **Compare to UFW baseline…** and explicitly select the approved plain or gzip baseline. A separate window displays only source hashes, metadata deltas and signed action deltas. **Export reviewed firewall comparison…** uses the protected no-overwrite flow, can add a checksum sidecar and binds the report to both displayed digests; changing either source blocks export. No interface, address, port, protocol, packet field, message, path, background read or model call is introduced.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

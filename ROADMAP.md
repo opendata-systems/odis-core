@@ -185,3 +185,7 @@ The CLI summarizes one asset's event count, first and latest event times, number
 ## 0.24.1 · Desktop heartbeat coverage summary
 
 The local heartbeat window loads the same coverage summary only after an explicit refresh and binds it to the currently reviewed gap threshold. It shows counts, event bounds and the longest positive interval without names, credentials, background polling, model calls or database changes.
+
+## 0.25.0 · Verifiable heartbeat summary export
+
+The CLI writes one asset's thresholded coverage summary to a new mode-0600 JSON file with an optional SHA-256 sidecar. The atomic no-overwrite export records only the asset ID, explicit threshold and derived heartbeat metadata, excludes names and credentials, and leaves the database unchanged.

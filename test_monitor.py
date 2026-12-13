@@ -306,3 +306,51 @@ class Monitor(unittest.TestCase):
                      (1, '--output', self.home.parent / 'invalid-gaps.json',
                       '--longer-than', 0)):
             self.cli('asset-gap-export', *args, code=1)
+
+    def test_heartbeat_summary_export_is_protected_and_verifiable(self):
+        self.cli('asset-add', 'sensitive-server-name')
+        for _ in range(4):
+            self.cli('heartbeat', 1)
+        with closing(sqlite3.connect(self.home / 'memory.sqlite3')) as db, db:
+            db.executemany('UPDATE heartbeats SET received_utc=? WHERE id=?', [
+                ('2000-01-01 00:00:00', 1), ('2000-01-01 00:00:10', 2),
+                ('2000-01-01 00:10:10', 3), ('2000-01-01 00:10:30', 4),
+            ])
+        credential = self.home.parent / 'summary-credential.json'
+        self.cli('agent-enroll', 1, '--output', credential)
+        token = json.loads(credential.read_text(encoding='utf-8'))['token']
+        target = self.home.parent / 'heartbeat-summary.json'
+        output = self.cli('asset-heartbeat-summary-export', 1, '--output', target,
+                          '--longer-than', 60, '--checksum')
+        self.assertEqual(output, 'Exported heartbeat summary with SHA-256\n')
+        data = json.loads(target.read_text(encoding='utf-8'))
+        self.assertEqual(data, {
+            'asset': 1, 'longer_than': 60, 'heartbeat_count': 4,
+            'first_received_utc': '2000-01-01 00:00:00',
+            'last_received_utc': '2000-01-01 00:10:30',
+            'gap_count': 1, 'longest_gap_seconds': 600,
+        })
+        serialized = target.read_text(encoding='utf-8')
+        self.assertNotIn('sensitive-server-name', serialized)
+        self.assertNotIn(token, serialized)
+        self.assertNotIn('token_hash', serialized)
+        self.assertNotIn('key_hash', serialized)
+        self.assertEqual(self.cli('verify-export', target), 'Export checksum verified\n')
+        if os.name == 'posix':
+            self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(Path(str(target) + '.sha256').stat().st_mode & 0o777, 0o600)
+        before = target.read_bytes()
+        self.cli('asset-heartbeat-summary-export', 1, '--output', target, code=1)
+        self.assertEqual(target.read_bytes(), before)
+        blocked = self.home.parent / 'blocked-summary.json'
+        sidecar = Path(str(blocked) + '.sha256')
+        sidecar.write_text('existing', encoding='ascii')
+        self.cli('asset-heartbeat-summary-export', 1, '--output', blocked,
+                 '--checksum', code=1)
+        self.assertFalse(blocked.exists())
+        self.assertEqual(sidecar.read_text(encoding='ascii'), 'existing')
+        for args in ((99, '--output', self.home.parent / 'missing-summary.json'),
+                     (1, '--output', self.home.parent / 'summary.txt'),
+                     (1, '--output', self.home.parent / 'invalid-summary.json',
+                      '--longer-than', 0)):
+            self.cli('asset-heartbeat-summary-export', *args, code=1)

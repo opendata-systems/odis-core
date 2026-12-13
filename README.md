@@ -430,3 +430,15 @@ The local, read-only JSON reports the event count, first and latest event times 
 ## 0.24.1 · Desktop heartbeat coverage summary
 
 In the heartbeat history window, set **Gap over (seconds)** and choose **Refresh summary**. The interface explicitly loads the same event count, event bounds, thresholded gap count and longest positive interval; changing the threshold requires another click. It does not poll in the background, display the asset name or call a model, and the figures remain operator context rather than an incident verdict.
+
+## 0.25.0 · Verifiable heartbeat summary export
+
+Export one asset's thresholded coverage summary to a new protected file:
+
+```sh
+python3 odis.py asset-heartbeat-summary-export 1 \
+  --output ./asset-1-summary.json --longer-than 300 --checksum
+python3 odis.py verify-export ./asset-1-summary.json
+```
+
+The JSON contains the same asset ID, explicit threshold, event count and bounds, gap count and longest positive interval. It excludes the asset name, credentials, receipt hashes and model output. JSON and sidecar use mode `0600` on POSIX, existing destinations are not replaced, and a sidecar collision rolls back the new JSON. Verification detects later changes but does not authenticate who created the summary.

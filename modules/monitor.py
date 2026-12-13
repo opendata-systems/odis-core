@@ -376,3 +376,39 @@ def export_heartbeat_gap_file(db, asset_id, path, longer_than=300, checksum=Fals
             raise
     suffix = ' with SHA-256' if checksum else ''
     return f'Exported {len(rows)} heartbeat gap(s){suffix}'
+
+
+def export_heartbeat_summary_file(db, asset_id, path, longer_than=300, checksum=False):
+    """Export one asset's thresholded coverage summary without secrets."""
+    path = Path(path)
+    if path.suffix.lower() != '.json':
+        raise ValueError('Choose a new .json file')
+    summary = json.loads(heartbeat_summary(db, asset_id, longer_than))
+    sidecar = Path(str(path) + '.sha256')
+    with tempfile.TemporaryDirectory(dir=path.parent, prefix='.odis-') as folder:
+        staged = Path(folder) / 'heartbeat-summary.json'
+        with open(staged, 'x', encoding='utf-8',
+                  opener=lambda name, flags: os.open(name, flags, 0o600)) as out:
+            json.dump(summary, out, ensure_ascii=False, indent=2)
+            out.write('\n')
+        staged_checksum = Path(folder) / 'heartbeat-summary.json.sha256'
+        if checksum:
+            with open(staged_checksum, 'x', encoding='ascii',
+                      opener=lambda name, flags: os.open(name, flags, 0o600)) as out:
+                out.write(_file_digest(staged) + '\n')
+        published = False
+        try:
+            os.link(staged, path)
+            published = True
+            if checksum:
+                os.link(staged_checksum, sidecar)
+        except FileExistsError:
+            if published:
+                _remove_own_link(staged, path)
+            raise ValueError('Destination or checksum exists. Choose a new .json file.') from None
+        except OSError:
+            if published:
+                _remove_own_link(staged, path)
+            raise
+    suffix = ' with SHA-256' if checksum else ''
+    return f'Exported heartbeat summary{suffix}'

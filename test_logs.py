@@ -141,6 +141,45 @@ class LogSummary(unittest.TestCase):
             self.assertNotIn(str(path), output)
             self.assertNotIn('stable-looking', output)
 
+    def test_access_log_summary_counts_only_http_status_classes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            path = folder / 'private-access.log'
+            content = (
+                b'192.0.2.1 - private-user [date] "GET /private HTTP/1.1" 200 12\n'
+                b'192.0.2.2 - - [date] "POST /login HTTP/1.1" 404 4\n'
+                b'192.0.2.3 - - [date] "GET /health HTTP/1.1" 503 0\n'
+                b'{"status_code":201,"url":"/secret","client":"private-ip"}\n'
+                b'{"http":{"response":{"status_code":"302"}},"message":"private"}\n'
+                b'{"status":true,"message":"not a numeric status"}\n'
+                b'malformed private access line\n\n')
+            path.write_bytes(content)
+            output = self.cli(folder / 'unused', 'access-log-summary', path)
+            result = json.loads(output)
+            self.assertEqual(result, {
+                'bytes': len(content), 'lines': 8, 'nonempty_lines': 7,
+                'sha256': hashlib.sha256(content).hexdigest(),
+                'statuses': {
+                    '1xx': 0, '2xx': 2, '3xx': 1,
+                    '4xx': 1, '5xx': 1, 'unknown': 2,
+                },
+            })
+            self.assertNotIn('private-user', output)
+            self.assertNotIn('/secret', output)
+            self.assertNotIn('private-ip', output)
+            self.assertNotIn(str(path), output)
+            self.assertFalse((folder / 'unused').exists())
+
+    def test_access_log_summary_inherits_reader_limits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            path = folder / 'access.log'
+            path.write_bytes(b'host - - [date] "GET / HTTP/1.1" 200 1\n')
+            output = self.cli(folder / 'unused', 'access-log-summary', path,
+                              '--max-bytes', 4, code=1)
+            self.assertIn('exceeds', output)
+            self.assertNotIn(str(path), output)
+
     def test_limit_and_input_fail_without_disclosing_path(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

@@ -15,6 +15,8 @@ LEVEL_PATTERN = re.compile(
     rb'(?<![A-Za-z0-9_])(CRITICAL|FATAL|ERROR|WARN(?:ING)?|INFO|DEBUG|TRACE)'
     rb'(?![A-Za-z0-9_])', re.IGNORECASE)
 SYSLOG_PRI_PATTERN = re.compile(rb'^<([0-9]{1,3})>')
+ACCESS_STATUS_PATTERN = re.compile(
+    rb'^[^\r\n"]*"[^"\r\n]*"\s+([1-5][0-9]{2})(?:\s|$)')
 
 
 def _normalize_level(value):
@@ -101,8 +103,8 @@ def _fingerprint(metadata):
     return (metadata.st_dev, metadata.st_ino, metadata.st_size, modified_ns)
 
 
-def summarize(path, max_bytes=MAX_BYTES):
-    """Return content-free counts with fixed-memory chunked log reading."""
+def _scan(path, max_bytes, consume):
+    """Stream stable non-empty lines into a content-free counter callback."""
     if not 1 <= max_bytes <= MAX_BYTES:
         raise ValueError(f'Log byte limit must be 1–{MAX_BYTES}')
     flags = os.O_RDONLY
@@ -113,8 +115,6 @@ def summarize(path, max_bytes=MAX_BYTES):
     except OSError:
         raise ValueError('Cannot read log file') from None
     digest = hashlib.sha256()
-    counts = {name: 0 for name in
-              ('critical', 'error', 'warning', 'info', 'debug', 'unknown')}
     total = 0
     lines = 0
     nonempty = 0
@@ -127,7 +127,7 @@ def summarize(path, max_bytes=MAX_BYTES):
         lines += 1
         if line.strip():
             nonempty += 1
-            counts[_level(line)] += 1
+            consume(line)
 
     try:
         metadata = os.fstat(descriptor)
@@ -159,13 +159,63 @@ def summarize(path, max_bytes=MAX_BYTES):
     finally:
         if descriptor >= 0:
             os.close(descriptor)
-    return json.dumps({
+    return {
         'bytes': total,
         'lines': lines,
         'nonempty_lines': nonempty,
-        'levels': counts,
         'sha256': digest.hexdigest(),
-    }, indent=2)
+    }
+
+
+def summarize(path, max_bytes=MAX_BYTES):
+    """Return content-free severity counts with fixed-memory reading."""
+    counts = {name: 0 for name in
+              ('critical', 'error', 'warning', 'info', 'debug', 'unknown')}
+
+    def consume(line):
+        counts[_level(line)] += 1
+
+    result = _scan(path, max_bytes, consume)
+    return json.dumps({**result, 'levels': counts}, indent=2)
+
+
+def _status_code(line):
+    if line.lstrip().startswith(b'{'):
+        try:
+            record = json.loads(line)
+        except (UnicodeDecodeError, ValueError):
+            record = None
+        if isinstance(record, dict):
+            candidates = [record.get('status'), record.get('status_code'),
+                          record.get('http.status_code')]
+            http = record.get('http')
+            if isinstance(http, dict):
+                response = http.get('response')
+                if isinstance(response, dict):
+                    candidates.append(response.get('status_code'))
+            for candidate in candidates:
+                if isinstance(candidate, int) and not isinstance(candidate, bool):
+                    code = candidate
+                elif isinstance(candidate, str) and re.fullmatch(r'[1-5][0-9]{2}', candidate):
+                    code = int(candidate)
+                else:
+                    continue
+                if 100 <= code <= 599:
+                    return code
+    match = ACCESS_STATUS_PATTERN.match(line)
+    return int(match.group(1)) if match is not None else None
+
+
+def access_summary(path, max_bytes=MAX_BYTES):
+    """Return only HTTP response-class counts from bounded access logs."""
+    counts = {name: 0 for name in ('1xx', '2xx', '3xx', '4xx', '5xx', 'unknown')}
+
+    def consume(line):
+        code = _status_code(line)
+        counts[f'{code // 100}xx' if code is not None else 'unknown'] += 1
+
+    result = _scan(path, max_bytes, consume)
+    return json.dumps({**result, 'statuses': counts}, indent=2)
 
 
 def compare(baseline_path, current_path, max_bytes=MAX_BYTES):

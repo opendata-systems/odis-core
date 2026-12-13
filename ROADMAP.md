@@ -281,3 +281,7 @@ The shared offline reader fingerprints the opened file before and after streamin
 ## 0.38.0 · RFC syslog PRI severity
 
 Lines beginning with a valid RFC syslog priority from 0 through 191 derive severity from `PRI % 8` before lexical scanning. Invalid priorities retain the prior fallback, message words cannot override a valid PRI, and only the existing aggregate levels are returned without parsing or storing host, application or message fields.
+
+## 0.39.0 · Content-free HTTP access summary
+
+The offline CLI counts `1xx` through `5xx` and unknown lines in common or combined HTTP access logs and selected structured JSON status fields. It shares the 1 GiB stable streaming reader, excludes addresses, identities, methods, URLs and messages, creates no notebook and treats response classes as operational context rather than attack evidence.

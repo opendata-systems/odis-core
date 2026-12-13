@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.38.0'
+VERSION = '0.39.0'
 
 
 def connect(home):
@@ -136,6 +136,12 @@ def main(argv=None):
     log_summary.add_argument('path', type=Path)
     log_summary.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
                              metavar='BYTES')
+    access_log_summary = sub.add_parser(
+        'access-log-summary', allow_abbrev=False,
+        help='Count HTTP response classes without printing access-log content')
+    access_log_summary.add_argument('path', type=Path)
+    access_log_summary.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
+                                    metavar='BYTES')
     log_check = sub.add_parser(
         'log-check', allow_abbrev=False,
         help='Exit 2 when a bounded local log contains critical or error lines')
@@ -331,6 +337,13 @@ def main(argv=None):
     if args.action == 'log-summary':
         try:
             print(logs.summarize(args.path, args.max_bytes))
+            return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'access-log-summary':
+        try:
+            print(logs.access_summary(args.path, args.max_bytes))
             return 0
         except ValueError as exc:
             print(exc, file=sys.stderr)

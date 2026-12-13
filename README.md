@@ -605,6 +605,16 @@ Every offline log operation fingerprints the already opened file before and afte
 
 A non-JSON line beginning with a valid syslog PRI such as `<11>` is classified by `PRI % 8`: emergency through critical map to `critical`, error to `error`, warning to `warning`, notice/informational to `info`, and debug to `debug`. PRI must be an integer from 0 through 191. A valid PRI takes priority over severity words in the message; an invalid prefix falls back to the existing lexical classifier. Host, application, structured data and message text are never returned or stored.
 
+## 0.39.0 · Content-free HTTP access summary
+
+Count response classes in a local common/combined or JSON Lines access log:
+
+```sh
+python3 odis.py access-log-summary ./synthetic-access.log
+```
+
+The JSON contains byte, line and non-empty-line counts, exact source SHA-256, and `1xx`–`5xx` plus `unknown` counts. Common/combined lines use the three-digit status immediately after the quoted request. JSON objects accept integer or three-digit string fields `status`, `status_code`, `http.status_code`, or nested `http.response.status_code`; booleans are rejected. The shared stable 1 GiB reader applies all no-follow, line and mutation protections. Client addresses, identities, methods, URLs, user agents and messages are never returned or stored. Status classes are operational context, not proof of malicious traffic.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

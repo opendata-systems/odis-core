@@ -10,7 +10,20 @@ import sys
 from modules import REGISTRY, documents, plans, history, coordinator, images
 from modules.ollama import generate
 
-VERSION = '0.10.1'
+VERSION = '0.11.0'
+
+
+def connect(home):
+    home.mkdir(mode=0o700, parents=True, exist_ok=True)
+    db = sqlite3.connect(home / 'memory.sqlite3')
+    db.executescript("""
+    CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, body TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS audit(ts TEXT DEFAULT CURRENT_TIMESTAMP, action TEXT, result TEXT);
+    """)
+    documents.initialize(db)
+    plans.initialize(db)
+    history.initialize(db)
+    return db
 
 
 def run(db, args):
@@ -74,6 +87,10 @@ def main(argv=None):
     vision.add_argument('--model', required=True)
     vision.add_argument('--allow-local', action='store_true')
     vision.add_argument('--approve')
+    vision.add_argument('--record', action='store_true',
+                        help='Save model and time after a successful approved request')
+    vision.add_argument('--save-response', action='store_true',
+                        help='Also save the plaintext answer; requires --record')
     sub.add_parser('add').add_argument('text')
     sub.add_parser('import').add_argument('path', type=Path)
     search = sub.add_parser('search')
@@ -118,6 +135,8 @@ def main(argv=None):
     args = p.parse_args(argv)
     if args.action in ('image-preview', 'vision'):
         try:
+            if args.action == 'vision' and args.save_response and not args.record:
+                raise ValueError('--save-response requires --record')
             snapshot = images.load(args.path)
         except OSError:
             print('Cannot read PNG', file=sys.stderr)
@@ -135,21 +154,17 @@ def main(argv=None):
                         raise PermissionError('Use --allow-local and --approve with request_sha256')
                     answer = generate(args.model, args.question, image=snapshot.data)
                     result = {'response': answer}
+                    if args.record:
+                        with connect(args.home) as db:
+                            result['run'] = history.record_vision(
+                                db, args.model, answer if args.save_response else None)
             print(json.dumps(result, indent=2))
             return 0
-        except (ValueError, OSError, http.client.HTTPException) as exc:
+        except (ValueError, OSError, sqlite3.Error, http.client.HTTPException) as exc:
             print(exc, file=sys.stderr)
             return 1
-    args.home.mkdir(mode=0o700, parents=True, exist_ok=True)
-    db = sqlite3.connect(args.home / 'memory.sqlite3')
+    db = connect(args.home)
     try:
-        db.executescript("""
-        CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, body TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS audit(ts TEXT DEFAULT CURRENT_TIMESTAMP, action TEXT, result TEXT);
-        """)
-        documents.initialize(db)
-        plans.initialize(db)
-        history.initialize(db)
         try:
             output = run(db, args)
         except coordinator.Cancelled:

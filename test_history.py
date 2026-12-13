@@ -41,6 +41,18 @@ class History(unittest.TestCase):
         self.assertTrue(all('response' not in r for r in first + second + last))
         self.assertEqual(json.loads(self.cli('history', '--before', 1)), [])
 
+    def test_legacy_schema_adds_plan_kind(self):
+        legacy = self.home / 'legacy.sqlite3'
+        with closing(sqlite3.connect(legacy)) as db:
+            db.execute('''CREATE TABLE runs(
+                id INTEGER PRIMARY KEY, plan_id INTEGER NOT NULL, model TEXT NOT NULL,
+                created_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, response TEXT)''')
+            db.execute("INSERT INTO runs(plan_id,model) VALUES (7,'local')")
+            odis.history.initialize(db)
+            row = json.loads(odis.history.records(db))[0]
+        self.assertEqual(row['kind'], 'plan')
+        self.assertEqual(row['plan_id'], 7)
+
     def test_page_bounds(self):
         for flag, value in [('--limit', 0), ('--limit', 51), ('--before', 0), ('--before', -2)]:
             self.cli('history', flag, value, code=1)

@@ -1,4 +1,4 @@
-"""Explicit local history for successful, approved plan runs."""
+"""Explicit local history for successful, approved model runs."""
 import json
 import os
 from pathlib import Path
@@ -8,8 +8,18 @@ import tempfile
 def initialize(db):
     db.execute("""CREATE TABLE IF NOT EXISTS runs(
         id INTEGER PRIMARY KEY, plan_id INTEGER NOT NULL, model TEXT NOT NULL,
-        created_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, response TEXT
+        created_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, response TEXT,
+        kind TEXT NOT NULL DEFAULT 'plan'
     )""")
+    columns = {row[1] for row in db.execute('PRAGMA table_info(runs)')}
+    if 'kind' not in columns:
+        db.execute("ALTER TABLE runs ADD COLUMN kind TEXT NOT NULL DEFAULT 'plan'")
+
+
+def record_vision(db, model, response=None):
+    """Record no image or prompt metadata. Plan ID zero is private storage detail."""
+    return db.execute('''INSERT INTO runs(plan_id,model,response,kind)
+                         VALUES (0,?,?,\'vision\')''', (model, response)).lastrowid
 
 
 def _slots(ids):
@@ -33,7 +43,7 @@ def clear_responses(db, ids, confirm=False):
 
 
 def _rows(db, ids, include_response, before=None, limit=50):
-    columns = 'id,plan_id,model,created_utc'
+    columns = 'id,kind,plan_id,model,created_utc'
     if ids is None:
         if not 1 <= limit <= 50 or (before is not None and before < 1):
             raise ValueError('Use a limit of 1–50 and a positive cursor')
@@ -50,7 +60,10 @@ def _rows(db, ids, include_response, before=None, limit=50):
     count = 0
     for row in cursor:
         count += 1
-        yield dict(zip(names, row))
+        item = dict(zip(names, row))
+        if item['kind'] == 'vision':
+            item['plan_id'] = None
+        yield item
     if ids is not None and count != len(ids):
         raise ValueError('Unknown run ID')
 

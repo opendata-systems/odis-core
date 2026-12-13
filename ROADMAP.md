@@ -73,3 +73,7 @@ The desktop computes the CLI request digest from the displayed PNG snapshot, que
 ## 0.10.1 · Verification diagnostics
 
 Report both missing settings and separate text and vision outcomes. Live checks remain pending. The next step is to run verify_models.py on an offline installation and record a successful 2/2 result for the tested commit before tagging.
+
+## 0.11.0 · Vision run history
+
+Successful approved vision requests can opt in to the same local history and export flow. Metadata records the run type, model and UTC time without the question, path, image, image hash or request digest. Saving the plaintext reply remains a separate choice. Existing databases gain a default `plan` run type without rewriting rows. Live model verification is still required before tagging.

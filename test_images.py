@@ -116,3 +116,43 @@ class Vision(unittest.TestCase):
         self.generate.side_effect = TimeoutError('model unavailable')
         self.invoke(*self.flags, code=1)
         self.generate.assert_called_once()
+
+    def test_opt_in_history_without_image_metadata(self):
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(out):
+            result = odis.main(['--home', str(self.home), 'vision', str(self.file), 'Цвет?',
+                                '--model', 'demo', *self.flags, '--record'])
+        self.assertEqual(result, 0, out.getvalue())
+        response = json.loads(out.getvalue())
+        self.assertEqual(response, {'response': 'answer\n\x1b[31m', 'run': 1})
+        self.assertTrue(self.home.exists())
+        metadata = io.StringIO()
+        with redirect_stdout(metadata):
+            self.assertEqual(odis.main(['--home', str(self.home), 'history']), 0)
+        rows = json.loads(metadata.getvalue())
+        self.assertEqual(rows[0]['kind'], 'vision')
+        self.assertIsNone(rows[0]['plan_id'])
+        self.assertNotIn('response', rows[0])
+        encoded = json.dumps(rows, ensure_ascii=False)
+        for private in ('Цвет?', str(self.file), self.review['image']['sha256'], self.digest):
+            self.assertNotIn(private, encoded)
+
+        saved = self.file.parent / 'vision.json'
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(out):
+            result = odis.main(['--home', str(self.home), 'vision', str(self.file), 'Цвет?',
+                                '--model', 'demo', *self.flags, '--record', '--save-response'])
+        self.assertEqual(result, 0, out.getvalue())
+        second = json.loads(out.getvalue())
+        self.assertEqual(second['run'], 2)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(odis.main(['--home', str(self.home), 'export', '2',
+                                        '--include-response', '--output', str(saved)]), 0)
+        self.assertEqual(json.loads(saved.read_text('utf8'))[0]['response'], 'answer\n\x1b[31m')
+
+    def test_history_flags_require_success_and_explicit_consent(self):
+        self.invoke(*self.flags, '--save-response', code=1)
+        self.assertFalse(self.home.exists())
+        self.generate.side_effect = TimeoutError('model unavailable')
+        self.invoke(*self.flags, '--record', code=1)
+        self.assertFalse(self.home.exists())

@@ -35,9 +35,9 @@ class HistoryWindow(tk.Toplevel):
         self.older.pack(side='left', padx=6)
         self.status = ttk.Label(nav)
         self.status.pack(side='right')
-        self.table = ttk.Treeview(self, columns=('id', 'plan', 'model', 'utc'),
+        self.table = ttk.Treeview(self, columns=('id', 'kind', 'plan', 'model', 'utc'),
                                   show='headings', selectmode='extended', height=14)
-        for key, label, width in [('id', 'Run', 70), ('plan', 'Plan', 70),
+        for key, label, width in [('id', 'Run', 60), ('kind', 'Type', 70), ('plan', 'Plan', 60),
                                   ('model', 'Model', 230), ('utc', 'UTC', 180)]:
             self.table.heading(key, text=label)
             self.table.column(key, width=width, minwidth=60)
@@ -91,7 +91,8 @@ class HistoryWindow(tk.Toplevel):
         self.page = rows[:self.PAGE_SIZE]
         for row in self.page:
             self.table.insert('', 'end', iid=str(row['id']),
-                              values=(row['id'], row['plan_id'], row['model'], row['created_utc']))
+                              values=(row['id'], row['kind'], row['plan_id'] or '—',
+                                      row['model'], row['created_utc']))
         self.table.yview_moveto(0)
         self.newer.configure(state='normal' if self.cursors else 'disabled')
         self.older.configure(state='normal' if len(rows) > self.PAGE_SIZE else 'disabled')

@@ -31,13 +31,13 @@ def generate(model, prompt, *, image=None):
         if len(raw) > 4_000_000:
             raise ValueError('Local OpenAI response exceeds 4 MB')
         data = json.loads(raw)
-        choices = data.get('choices') if isinstance(data, dict) else None
+        choices = data.get('choices') if isinstance(data, dict) and 'error' not in data else None
         if not isinstance(choices, list) or len(choices) != 1:
             raise ValueError('Unexpected local OpenAI response')
         choice = choices[0]
         message = choice.get('message') if isinstance(choice, dict) else None
         answer = message.get('content') if isinstance(message, dict) else None
-        if (choice.get('finish_reason', 'stop') != 'stop' or not isinstance(answer, str)
+        if (choice.get('finish_reason') != 'stop' or not isinstance(answer, str)
                 or not answer.strip()):
             raise ValueError('Unexpected local OpenAI response')
         try:

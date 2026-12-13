@@ -397,3 +397,7 @@ The fixed-loopback `openai-local` adapter can send the reviewed metadata-free PN
 ## 0.51.1 · Adapter-aware live verification
 
 The strict opt-in 2/2 release check accepts separate explicit registered adapters for text and vision while defaulting both to Ollama for command compatibility. Both adapter/model pairs and declared capabilities are validated before either request, fixed synthetic inputs exercise the selected transports, and the report exposes no adapter value, model, reply or exception detail and adds no discovery, persistence, retry or fallback.
+
+## 0.51.2 · Strict OpenAI-compatible completion contract
+
+The fixed OpenAI-compatible transport accepts exactly one nonempty text choice only when `finish_reason` is explicitly `stop` and no top-level error is present. Missing or partial completion states fail without returning text or recording a run, while ephemeral real-loopback integration tests cover both text and reviewed PNG request bodies without requiring a live model.

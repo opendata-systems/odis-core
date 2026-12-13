@@ -136,6 +136,10 @@ class OpenAILocal(unittest.TestCase):
         response = connection.return_value.getresponse.return_value
         response.status = 200
         for data in ({}, {'choices': []},
+                     {'choices': [{'message': {'content': 'missing reason'}}]},
+                     {'error': {'message': 'private'},
+                      'choices': [{'message': {'content': 'answer'},
+                                   'finish_reason': 'stop'}]},
                      {'choices': [{'message': {'content': ''}, 'finish_reason': 'stop'}]},
                      {'choices': [{'message': {'content': 'partial'}, 'finish_reason': 'length'}]}):
             response.read.return_value = json.dumps(data).encode()

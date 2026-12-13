@@ -880,6 +880,10 @@ The adapter is included in every new non-Ollama `request_sha256`, so an Ollama a
 
 The strict 2/2 release check accepts separate explicit adapters for its text and vision models through `ODIS_TEST_LOCAL_ADAPTER` and `ODIS_TEST_LOCAL_VISION_ADAPTER`. Each defaults to `ollama`, so existing commands are unchanged. Both adapter/model pairs and capabilities are preflighted before either request; a fixed detail-free report covers the OpenAI-compatible transport without exposing configuration or adding discovery, storage or fallback.
 
+## 0.51.2 · Strict OpenAI-compatible completion checks
+
+The `openai-local` adapter accepts only one nonempty text choice with an explicit `finish_reason` of `stop`. A missing reason, any other reason or a top-level `error` fails without returning partial text or entering history. Ephemeral loopback integration tests exercise both the unchanged text body and the multimodal data-URI body through a real HTTP server; live model verification remains explicitly opt-in.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

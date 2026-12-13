@@ -83,6 +83,20 @@ class Window(unittest.TestCase):
             self.assertEqual(len(events.table.get_children()), 25)
             self.assertEqual(events.table.get_children()[0], '27')
             self.assertNotIn('token', json.dumps(events.table.item('27')))
+            timeline = home / 'heartbeat-timeline.json'
+            events.checksum.set(True)
+            with patch('desktop.filedialog.asksaveasfilename', return_value=str(timeline)):
+                events.export_button.invoke()
+            exported_timeline = json.loads(timeline.read_text('utf8'))
+            self.assertEqual(exported_timeline['asset'], 1)
+            self.assertEqual([row['id'] for row in exported_timeline['heartbeats']],
+                             list(range(27, 0, -1)))
+            self.assertNotIn('token', json.dumps(exported_timeline))
+            self.assertTrue(Path(str(timeline) + '.sha256').is_file())
+            with patch('desktop.filedialog.askopenfilename', return_value=str(timeline)):
+                view.verify_export()
+            self.assertEqual(view.output.get('1.0', 'end').strip(),
+                             'Export checksum verified')
             self.assertTrue(events.older.instate(['!disabled']))
             events.older.invoke()
             root.update()

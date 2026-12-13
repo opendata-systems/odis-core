@@ -369,3 +369,7 @@ python3 odis.py verify-export ./asset-1-heartbeats.json
 ```
 
 The JSON contains the asset ID plus event IDs and received UTC times. It excludes the asset name, collector token, token hash and idempotency receipts. JSON and sidecar use mode `0600` on POSIX, existing destinations are never replaced, and a sidecar conflict rolls back the new JSON. Verification detects later changes but does not authenticate who created the export.
+
+## 0.20.1 · Desktop heartbeat export
+
+In the heartbeat history window, choose whether to create a `.sha256` sidecar and select **Export full timeline…**. The action always exports the selected asset's complete timeline, not only the visible page, through the protected CLI path. Use the main-window **Verify export…** action to check the adjacent sidecar offline.

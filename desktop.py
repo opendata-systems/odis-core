@@ -189,6 +189,14 @@ class HeartbeatHistoryWindow(tk.Toplevel):
         scroll = ttk.Scrollbar(self, orient='vertical', command=self.table.yview)
         scroll.grid(row=1, column=1, sticky='ns', padx=(0, 10), pady=(0, 10))
         self.table.configure(yscrollcommand=scroll.set)
+        actions = ttk.Frame(self, padding=(10, 0, 10, 10))
+        actions.grid(row=2, columnspan=2, sticky='ew')
+        self.checksum = tk.BooleanVar(self, False)
+        ttk.Checkbutton(actions, text='Write .sha256 sidecar',
+                        variable=self.checksum).pack(side='left')
+        self.export_button = ttk.Button(actions, text='Export full timeline…',
+                                        command=self.export)
+        self.export_button.pack(side='right')
         self.render(rows)
 
     def fetch(self, before=None):
@@ -225,6 +233,18 @@ class HeartbeatHistoryWindow(tk.Toplevel):
         if rows is not None:
             self.cursors.pop()
             self.render(rows)
+
+    def export(self):
+        path = filedialog.asksaveasfilename(parent=self, title='Choose a new file',
+                                            defaultextension='.json',
+                                            filetypes=[('JSON', '*.json')])
+        if not path:
+            return
+        extra = ['--checksum'] if self.checksum.get() else []
+        result = self.command('asset-heartbeat-export', str(self.asset_id),
+                              '--output', path, *extra)
+        if result:
+            self.status.configure(text=result)
 
 
 class AssetsWindow(tk.Toplevel):

@@ -153,3 +153,7 @@ The asset dashboard opens a manually paged, read-only event timeline for the sel
 ## 0.20.0 · Verifiable heartbeat exports
 
 The CLI writes one asset's complete heartbeat event metadata to a new mode-0600 JSON file with an optional SHA-256 sidecar. The no-overwrite export contains only the asset ID and event IDs with received UTC times—never the asset name, collector credentials, token hashes or idempotency receipts—and leaves the database unchanged.
+
+## 0.20.1 · Desktop heartbeat export
+
+The desktop heartbeat window exports the selected asset's complete timeline through the same protected CLI path, with an optional SHA-256 sidecar. Export is deliberately independent of the currently displayed page, uses explicit user action, and remains offline and metadata-only.

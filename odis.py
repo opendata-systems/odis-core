@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs, watch)
 from modules.adapters import generate
 
-VERSION = '0.57.0'
+VERSION = '0.57.1'
 
 
 def connect(home):
@@ -161,6 +161,15 @@ def main(argv=None):
         help='Compare two strict content-free watch-session exports')
     watch_compare.add_argument('baseline', type=Path)
     watch_compare.add_argument('current', type=Path)
+    watch_check = sub.add_parser(
+        'watch-session-compare-check', allow_abbrev=False,
+        help='Exit 2 when selected watch-session deltas exceed explicit limits')
+    watch_check.add_argument('baseline', type=Path)
+    watch_check.add_argument('current', type=Path)
+    watch_check.add_argument('--max-lines-increase', type=int)
+    watch_check.add_argument('--max-alert-polls-increase', type=int)
+    watch_check.add_argument('--max-counter-increase', action='append', default=[],
+                             metavar='COUNTER=COUNT')
     log_summary = sub.add_parser(
         'log-summary', allow_abbrev=False,
         help='Summarize a bounded local log without printing its content')
@@ -592,6 +601,33 @@ def main(argv=None):
         try:
             print(watch.compare_sessions(args.baseline, args.current))
             return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'watch-session-compare-check':
+        try:
+            counter_limits = watch.parse_increase_limits(args.max_counter_increase)
+            scalar_limits = {
+                'lines_delta': args.max_lines_increase,
+                'alert_polls_delta': args.max_alert_polls_increase,
+            }
+            if not counter_limits and all(value is None for value in scalar_limits.values()):
+                raise ValueError('Choose at least one watch-session increase limit')
+            if any(value is not None and value < 0 for value in scalar_limits.values()):
+                raise ValueError('Watch-session increase limits must be non-negative')
+            output = watch.compare_sessions(args.baseline, args.current)
+            report = json.loads(output)
+            field = logs.KINDS[report['kind']][0] + '_deltas'
+            if not set(counter_limits) <= set(report[field]):
+                raise ValueError('Counter limits do not match the watch-session kind')
+            print(output)
+            exceeded = any(
+                report[name] > limit for name, limit in scalar_limits.items()
+                if limit is not None)
+            exceeded = exceeded or any(
+                report[field][name] > limit
+                for name, limit in counter_limits.items())
+            return 2 if exceeded else 0
         except ValueError as exc:
             print(exc, file=sys.stderr)
             return 1

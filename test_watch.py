@@ -236,6 +236,26 @@ class LogWatch(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(output.getvalue(), 'Invalid watch session report\n')
 
+        def check(*options, code):
+            output = io.StringIO()
+            with redirect_stdout(output), redirect_stderr(output):
+                actual = odis.main([
+                    '--home', str(self.home), 'watch-session-compare-check',
+                    str(baseline_path), str(current_path), *options])
+            self.assertEqual(actual, code, output.getvalue())
+            return output.getvalue()
+
+        attention = check('--max-lines-increase', '1',
+                          '--max-counter-increase', 'error=0', code=2)
+        self.assertEqual(json.loads(attention)['lines_delta'], 2)
+        passed = check('--max-lines-increase', '2',
+                       '--max-counter-increase', 'error=1', code=0)
+        self.assertEqual(json.loads(passed)['levels_deltas']['error'], 1)
+        self.assertEqual(check(code=1),
+                         'Choose at least one watch-session increase limit\n')
+        self.assertEqual(check('--max-counter-increase', '5xx=0', code=1),
+                         'Counter limits do not match the watch-session kind\n')
+
     def test_permission_error_is_not_a_rotation_gap(self):
         source = watch.Watch(self.path)
         source.poll()

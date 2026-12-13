@@ -127,6 +127,21 @@ def parse_limits(kind, options):
     return limits
 
 
+def parse_increase_limits(options):
+    """Validate content-free comparison limits before reading either report."""
+    labels = set().union(*(definition[1] for definition in logs.KINDS.values()))
+    limits = {}
+    for option in options:
+        name, _, value = option.partition('=')
+        if (name not in labels or name in limits or not value.isascii()
+                or not value.isdecimal() or len(value) > 10):
+            raise ValueError(
+                'Use distinct --max-counter-increase COUNTER=COUNT values '
+                '(0–9999999999)')
+        limits[name] = int(value)
+    return limits
+
+
 class Session:
     """Aggregate content-free poll metadata without retaining source details."""
 

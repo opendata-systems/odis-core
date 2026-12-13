@@ -979,3 +979,13 @@ python3 odis.py watch-session-compare ./baseline-session.json ./current-session.
 ```
 
 The command reads two watch-session exports of the same kind, each limited to 64 KiB and required to match the known content-free schema exactly. It prints signed deltas for duration, polls, lines, alert polls, rotation events and the selected counters, plus flags for changed start mode or limits. It does not open the notebook or source logs, and rejects unknown JSON fields instead of echoing them.
+
+## 0.57.1 · Check watch-session regressions
+
+```sh
+python3 odis.py watch-session-compare-check baseline.json current.json \
+  --max-lines-increase 100 --max-alert-polls-increase 0 \
+  --max-counter-increase error=2
+```
+
+At least one explicit non-negative limit is required. The command prints the same content-free comparison and exits 2 when a selected increase is above its allowance, 0 when all selected deltas pass, and 1 for invalid input or configuration. Existing baseline totals and unselected counters do not trigger attention.

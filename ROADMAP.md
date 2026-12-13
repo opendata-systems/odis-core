@@ -445,3 +445,7 @@ CLI and desktop session exports include a non-negative millisecond duration meas
 ## 0.57.0 · Offline watch-session comparison
 
 The CLI compares two bounded, stable and strictly validated content-free watch-session exports of the same kind. It returns only configuration-change flags and signed deltas for duration, polls, lines, alerts, events and counters, without opening the notebook or original logs and without accepting unknown fields that could carry private content.
+
+## 0.57.1 · Machine-readable watch-session regression check
+
+The comparison check exits with status 2 when line, alert-poll or explicitly selected counter increases exceed non-negative allowances, 0 when every selected delta passes and 1 for missing limits, mismatched counters or invalid input. Baseline totals alone never trigger attention, and the command retains no scheduler, notebook or source-log access.

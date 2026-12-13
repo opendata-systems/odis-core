@@ -249,3 +249,7 @@ The local interface opens a chosen log only after explicit user action and displ
 ## 0.33.0 · Machine-readable log check
 
 The offline CLI emits the same content-free bounded log summary and exits with status 2 when at least one line is classified critical or error, 0 otherwise, and 1 for invalid input or runtime failure. It creates no scheduler or notebook and treats lexical severity as an operator signal, never proof of an incident.
+
+## 0.34.0 · Content-free log comparison
+
+The offline CLI compares two bounded regular logs and emits only their SHA-256 values plus byte, line and normalized severity deltas. It refuses unsupported inputs through the same protected reader, prints no paths or lines, creates no notebook and presents changes as review signals rather than incident conclusions.

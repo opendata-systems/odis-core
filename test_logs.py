@@ -171,6 +171,54 @@ class LogSummary(unittest.TestCase):
             self.assertNotIn(str(attention), output)
             self.assertFalse(home.exists())
 
+    def test_log_compare_returns_only_deltas_and_digests(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            home = folder / 'unused'
+            baseline = folder / 'private-baseline.log'
+            current = folder / 'private-current.log'
+            baseline_content = b'INFO started for private-user\nWARNING disk high\n'
+            current_content = (b'INFO started for other-user\nERROR login rejected\n'
+                               b'FATAL service stopped with private-token\n')
+            baseline.write_bytes(baseline_content)
+            current.write_bytes(current_content)
+            output = self.cli(home, 'log-compare', baseline, current)
+            result = json.loads(output)
+            self.assertEqual(result, {
+                'baseline_sha256': hashlib.sha256(baseline_content).hexdigest(),
+                'current_sha256': hashlib.sha256(current_content).hexdigest(),
+                'changed': True,
+                'bytes_delta': len(current_content) - len(baseline_content),
+                'lines_delta': 1,
+                'nonempty_lines_delta': 1,
+                'level_deltas': {
+                    'critical': 1, 'error': 1, 'warning': -1,
+                    'info': 0, 'debug': 0, 'unknown': 0,
+                },
+            })
+            self.assertNotIn('private-user', output)
+            self.assertNotIn('private-token', output)
+            self.assertNotIn(str(baseline), output)
+            self.assertNotIn(str(current), output)
+            same = json.loads(self.cli(home, 'log-compare', current, current))
+            self.assertFalse(same['changed'])
+            self.assertTrue(all(value == 0 for value in same['level_deltas'].values()))
+            self.assertFalse(home.exists())
+
+    def test_log_compare_preserves_bounded_generic_failures(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            present = folder / 'present.log'
+            present.write_bytes(b'INFO synthetic\n')
+            missing = folder / 'sensitive-missing.log'
+            output = self.cli(folder / 'unused', 'log-compare', present, missing, code=1)
+            self.assertEqual(output, 'Cannot read log file\n')
+            self.assertNotIn(str(missing), output)
+            output = self.cli(folder / 'unused', 'log-compare', present, present,
+                              '--max-bytes', 4, code=1)
+            self.assertIn('exceeds', output)
+            self.assertNotIn(str(present), output)
+
     @unittest.skipUnless(hasattr(os, 'O_NOFOLLOW'), 'No no-follow file flag')
     def test_symlink_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

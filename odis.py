@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.33.0'
+VERSION = '0.34.0'
 
 
 def connect(home):
@@ -142,6 +142,13 @@ def main(argv=None):
     log_check.add_argument('path', type=Path)
     log_check.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
                            metavar='BYTES')
+    log_compare = sub.add_parser(
+        'log-compare', allow_abbrev=False,
+        help='Compare two bounded local logs without printing content')
+    log_compare.add_argument('baseline', type=Path)
+    log_compare.add_argument('current', type=Path)
+    log_compare.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
+                             metavar='BYTES')
     log_summary_export = sub.add_parser(
         'log-summary-export', allow_abbrev=False,
         help='Write a protected content-free log summary JSON')
@@ -316,6 +323,13 @@ def main(argv=None):
             print(output)
             levels = json.loads(output)['levels']
             return 2 if levels['critical'] or levels['error'] else 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'log-compare':
+        try:
+            print(logs.compare(args.baseline, args.current, args.max_bytes))
+            return 0
         except ValueError as exc:
             print(exc, file=sys.stderr)
             return 1

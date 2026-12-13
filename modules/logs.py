@@ -78,6 +78,25 @@ def summarize(path, max_bytes=MAX_BYTES):
     }, indent=2)
 
 
+def compare(baseline_path, current_path, max_bytes=MAX_BYTES):
+    """Compare two bounded logs using only content-free summaries."""
+    baseline = json.loads(summarize(baseline_path, max_bytes))
+    current = json.loads(summarize(current_path, max_bytes))
+    return json.dumps({
+        'baseline_sha256': baseline['sha256'],
+        'current_sha256': current['sha256'],
+        'changed': baseline['sha256'] != current['sha256'],
+        'bytes_delta': current['bytes'] - baseline['bytes'],
+        'lines_delta': current['lines'] - baseline['lines'],
+        'nonempty_lines_delta': (
+            current['nonempty_lines'] - baseline['nonempty_lines']),
+        'level_deltas': {
+            name: current['levels'][name] - baseline['levels'][name]
+            for name in baseline['levels']
+        },
+    }, indent=2)
+
+
 def _file_digest(path):
     digest = hashlib.sha256()
     with path.open('rb') as stream:

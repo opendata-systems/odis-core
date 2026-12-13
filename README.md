@@ -578,3 +578,13 @@ python3 odis.py log-check ./synthetic-server.log
 ```
 
 The command prints the same content-free JSON and exits `2` if any non-empty line is classified `critical` or `error`, `0` otherwise, and `1` for invalid input or a runtime error. Warning-only logs return `0`. It creates no notebook or schedule, performs no network request, and never prints the path or lines. This is a coarse lexical attention signal; operators must inspect the original authorized source before drawing a security conclusion.
+
+## 0.34.0 · Content-free log comparison
+
+Compare an approved baseline and current log without emitting either file's lines:
+
+```sh
+python3 odis.py log-compare ./baseline.log ./current.log
+```
+
+The JSON contains the two SHA-256 values, a `changed` flag, and signed deltas for bytes, total and non-empty lines, and every normalized severity. Each input independently uses the same regular-file, no-follow and 64 MiB protections. Paths and content are not printed or stored, no notebook is created, and negative values are expected when the current log contains fewer matching lines. Deltas are review context, not proof of an attack or outage.

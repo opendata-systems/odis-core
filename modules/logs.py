@@ -334,6 +334,25 @@ def firewall_summary(path, max_bytes=MAX_BYTES):
     return json.dumps({**result, 'firewall': counts}, indent=2)
 
 
+def compare_firewall(baseline_path, current_path, max_bytes=MAX_BYTES):
+    """Compare two UFW logs using only action deltas and source metadata."""
+    baseline = json.loads(firewall_summary(baseline_path, max_bytes))
+    current = json.loads(firewall_summary(current_path, max_bytes))
+    return json.dumps({
+        'baseline_sha256': baseline['sha256'],
+        'current_sha256': current['sha256'],
+        'changed': baseline['sha256'] != current['sha256'],
+        'bytes_delta': current['bytes'] - baseline['bytes'],
+        'lines_delta': current['lines'] - baseline['lines'],
+        'nonempty_lines_delta': (
+            current['nonempty_lines'] - baseline['nonempty_lines']),
+        'firewall_deltas': {
+            name: current['firewall'][name] - baseline['firewall'][name]
+            for name in baseline['firewall']
+        },
+    }, indent=2)
+
+
 def compare_auth(baseline_path, current_path, max_bytes=MAX_BYTES):
     """Compare two auth logs using only outcome deltas and source metadata."""
     baseline = json.loads(auth_summary(baseline_path, max_bytes))
@@ -501,6 +520,28 @@ def export_firewall_summary(path, output, max_bytes=MAX_BYTES, checksum=False,
     return _export_report(
         summary, output, checksum, 'firewall-log-summary',
         'firewall log summary')
+
+
+def export_firewall_comparison(baseline_path, current_path, output,
+                               max_bytes=MAX_BYTES, checksum=False,
+                               expected_baseline_sha256=None,
+                               expected_current_sha256=None):
+    """Publish protected UFW action deltas without packet content."""
+    report = json.loads(compare_firewall(
+        baseline_path, current_path, max_bytes))
+    for expected, key, label in (
+            (expected_baseline_sha256, 'baseline_sha256', 'Baseline'),
+            (expected_current_sha256, 'current_sha256', 'Current')):
+        if expected is None:
+            continue
+        if not re.fullmatch(r'[0-9a-f]{64}', expected):
+            raise ValueError(
+                f'Expected {label.lower()} SHA-256 must be 64 lowercase hex characters')
+        if report[key] != expected:
+            raise ValueError(f'{label} firewall log changed since review')
+    return _export_report(
+        report, output, checksum, 'firewall-log-comparison',
+        'firewall log comparison')
 
 
 def export_auth_comparison(baseline_path, current_path, output,

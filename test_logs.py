@@ -299,6 +299,87 @@ class LogSummary(unittest.TestCase):
             self.assertNotIn(str(path), output)
             self.assertFalse(home.exists())
 
+    def test_firewall_log_compare_returns_only_action_deltas_and_digests(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            home = folder / 'unused'
+            baseline = folder / 'private-baseline-firewall.log'
+            current = folder / 'private-current-firewall.log'
+            baseline_content = (
+                b'kernel: [UFW BLOCK] SRC=192.0.2.1 DPT=22\n'
+                b'kernel: [UFW ALLOW] SRC=192.0.2.2 DPT=443\n')
+            current_content = (
+                b'kernel: [UFW BLOCK] SRC=192.0.2.3 DPT=22\n'
+                b'kernel: [UFW BLOCK] SRC=192.0.2.4 DPT=23\n'
+                b'kernel: [UFW REJECT] SRC=192.0.2.5 DPT=25\n')
+            baseline.write_bytes(baseline_content)
+            current.write_bytes(current_content)
+            output = self.cli(
+                home, 'firewall-log-compare', baseline, current)
+            report = json.loads(output)
+            self.assertEqual(report, {
+                'baseline_sha256': hashlib.sha256(baseline_content).hexdigest(),
+                'current_sha256': hashlib.sha256(current_content).hexdigest(),
+                'changed': True,
+                'bytes_delta': len(current_content) - len(baseline_content),
+                'lines_delta': 1,
+                'nonempty_lines_delta': 1,
+                'firewall_deltas': {
+                    'allow': -1, 'block': 1, 'reject': 1,
+                    'audit': 0, 'unknown': 0,
+                },
+            })
+            self.assertNotIn('192.0.2.', output)
+            self.assertNotIn('DPT', output)
+            self.assertNotIn(str(baseline), output)
+            same = json.loads(self.cli(
+                home, 'firewall-log-compare', current, current))
+            self.assertFalse(same['changed'])
+            self.assertTrue(all(
+                value == 0 for value in same['firewall_deltas'].values()))
+            self.assertFalse(home.exists())
+
+    def test_firewall_log_comparison_export_is_protected_and_bound(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            home = folder / 'unused'
+            baseline = folder / 'baseline.log'
+            current = folder / 'current.log'
+            baseline.write_bytes(b'kernel: [UFW ALLOW] SRC=private-one\n')
+            current.write_bytes(b'kernel: [UFW BLOCK] SRC=private-two\n')
+            baseline_digest = hashlib.sha256(baseline.read_bytes()).hexdigest()
+            current_digest = hashlib.sha256(current.read_bytes()).hexdigest()
+            target = folder / 'firewall-comparison.json'
+            output = self.cli(
+                home, 'firewall-log-compare-export', baseline, current,
+                '--output', target, '--checksum',
+                '--expect-baseline-sha256', baseline_digest,
+                '--expect-current-sha256', current_digest)
+            self.assertEqual(
+                output, 'Exported firewall log comparison with SHA-256\n')
+            report = json.loads(target.read_text(encoding='utf-8'))
+            self.assertEqual(report['firewall_deltas']['allow'], -1)
+            self.assertEqual(report['firewall_deltas']['block'], 1)
+            serialized = target.read_text(encoding='utf-8')
+            self.assertNotIn('private-', serialized)
+            self.assertNotIn(str(baseline), serialized)
+            self.assertEqual(
+                self.cli(home, 'verify-export', target),
+                'Export checksum verified\n')
+            if os.name == 'posix':
+                self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+            current.write_bytes(b'kernel: [UFW REJECT] SRC=changed\n')
+            changed = folder / 'changed.json'
+            output = self.cli(
+                home, 'firewall-log-compare-export', baseline, current,
+                '--output', changed,
+                '--expect-baseline-sha256', baseline_digest,
+                '--expect-current-sha256', current_digest, code=1)
+            self.assertEqual(
+                output, 'Current firewall log changed since review\n')
+            self.assertFalse(changed.exists())
+            self.assertFalse(home.exists())
+
     def test_auth_summary_export_is_protected_and_digest_bound(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

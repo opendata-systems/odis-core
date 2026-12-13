@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.48.0'
+VERSION = '0.49.0'
 
 
 def connect(home):
@@ -166,6 +166,24 @@ def main(argv=None):
         '--max-bytes', type=int, default=logs.MAX_BYTES, metavar='BYTES')
     firewall_log_export.add_argument('--checksum', action='store_true')
     firewall_log_export.add_argument('--expect-sha256')
+    firewall_log_compare = sub.add_parser(
+        'firewall-log-compare', allow_abbrev=False,
+        help='Compare UFW actions without printing packet content')
+    firewall_log_compare.add_argument('baseline', type=Path)
+    firewall_log_compare.add_argument('current', type=Path)
+    firewall_log_compare.add_argument(
+        '--max-bytes', type=int, default=logs.MAX_BYTES, metavar='BYTES')
+    firewall_log_compare_export = sub.add_parser(
+        'firewall-log-compare-export', allow_abbrev=False,
+        help='Write a protected content-free UFW comparison JSON')
+    firewall_log_compare_export.add_argument('baseline', type=Path)
+    firewall_log_compare_export.add_argument('current', type=Path)
+    firewall_log_compare_export.add_argument('--output', type=Path, required=True)
+    firewall_log_compare_export.add_argument(
+        '--max-bytes', type=int, default=logs.MAX_BYTES, metavar='BYTES')
+    firewall_log_compare_export.add_argument('--checksum', action='store_true')
+    firewall_log_compare_export.add_argument('--expect-baseline-sha256')
+    firewall_log_compare_export.add_argument('--expect-current-sha256')
     auth_log_check = sub.add_parser(
         'auth-log-check', allow_abbrev=False,
         help='Exit 2 when authentication outcome counts exceed explicit limits')
@@ -508,6 +526,24 @@ def main(argv=None):
             print(logs.export_firewall_summary(
                 args.path, args.output, args.max_bytes, args.checksum,
                 args.expect_sha256))
+            return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'firewall-log-compare':
+        try:
+            print(logs.compare_firewall(
+                args.baseline, args.current, args.max_bytes))
+            return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'firewall-log-compare-export':
+        try:
+            print(logs.export_firewall_comparison(
+                args.baseline, args.current, args.output,
+                args.max_bytes, args.checksum,
+                args.expect_baseline_sha256, args.expect_current_sha256))
             return 0
         except ValueError as exc:
             print(exc, file=sys.stderr)

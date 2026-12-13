@@ -805,6 +805,19 @@ python3 odis.py firewall-log-check ./ufw.log \
 
 At least one of `--max-allow`, `--max-block`, `--max-reject`, `--max-audit` or `--max-unknown` is required; ODIS deliberately supplies no universal firewall threshold. The command prints the same content-free summary and exits `2` when a configured count is exceeded, `0` when all configured limits pass, and `1` for missing or negative limits, invalid input or a runtime error. A threshold breach remains an operational signal requiring review, not proof of malicious traffic or firewall failure.
 
+## 0.49.0 · Verifiable UFW log comparison
+
+Compare an approved baseline and current UFW log, then optionally export the report:
+
+```sh
+python3 odis.py firewall-log-compare ./baseline-ufw.log ./current-ufw.log
+python3 odis.py firewall-log-compare-export ./baseline-ufw.log ./current-ufw.log \
+  --output ./firewall-comparison.json --checksum
+python3 odis.py verify-export ./firewall-comparison.json
+```
+
+The report contains only both source hashes, `changed`, signed byte and line deltas, and signed deltas for the five UFW actions. The export uses mode `0600` on POSIX, atomic no-overwrite publication and optional sidecar rollback. `--expect-baseline-sha256` and `--expect-current-sha256` bind it to both reviewed sources. Interfaces, addresses, ports, protocols, packet fields, messages and paths are never returned or stored; deltas remain operational review signals rather than incident conclusions.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

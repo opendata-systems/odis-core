@@ -365,3 +365,7 @@ The local log-summary window explicitly opens a separate UFW action view for the
 ## 0.48.0 · Machine-readable UFW action check
 
 The offline CLI emits the same content-free firewall summary and exits with status 2 when any explicitly selected UFW action count exceeds its non-negative limit. At least one allow, block, reject, audit or unknown limit is required because firewall traffic has no safe universal threshold; status 0 means all configured limits pass and 1 means missing or invalid limits, invalid input or runtime failure.
+
+## 0.49.0 · Verifiable UFW log comparison
+
+The offline CLI compares an approved baseline and current UFW log using only source hashes, metadata deltas and signed action deltas. A protected mode-0600 no-overwrite export can bind both reviewed digests and add a verifiable sidecar; no interface, address, port, protocol, packet field, message, path, notebook data, network request or model call is emitted.

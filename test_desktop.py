@@ -1,4 +1,5 @@
 import gzip
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -62,8 +63,22 @@ class Window(unittest.TestCase):
             self.assertIsNone(window.timer)
             self.assertIsNone(window.source)
             self.assertTrue(window.kind.instate(['readonly']))
+            self.assertTrue(window.export_button.instate(['!disabled']))
+            exported = home / 'watch-session.json'
+            window.checksum.set(True)
+            with patch('desktop.filedialog.asksaveasfilename', return_value=str(exported)):
+                window.export_button.invoke()
+            report = json.loads(exported.read_text('utf8'))
+            self.assertEqual(report['ended'], 'stopped')
+            self.assertEqual(report['kind'], 'access')
+            self.assertEqual(report['polls'], 102)
+            self.assertEqual(report['statuses']['5xx'], 1)
+            self.assertEqual(report['alert_polls'], 1)
+            self.assertNotIn('private', exported.read_text('utf8'))
+            self.assertTrue(Path(str(exported) + '.sha256').is_file())
             with patch('desktop.filedialog.askopenfilename', return_value=str(source)):
                 window.start_button.invoke()
+                self.assertTrue(window.export_button.instate(['disabled']))
                 receive()
                 self.assertEqual(len(window.table.get_children()), 1)
                 self.assertEqual(window.alerts, 0)
@@ -76,6 +91,7 @@ class Window(unittest.TestCase):
                 window.start_button.invoke()
                 receive()
                 self.assertIsNone(window.source)
+                self.assertTrue(window.export_button.instate(['disabled']))
                 self.assertNotIn('private', window.status.cget('text'))
                 source.touch()
                 window.start_button.invoke()

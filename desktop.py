@@ -1059,6 +1059,8 @@ class WatchWindow(tk.Toplevel):
         self.title('ODIS · Watch local log')
         self.minsize(760, 340)
         self.source = self.timer = self.results = None
+        self.session = None
+        self.ended = None
         self.alerts = 0
         controls = ttk.Frame(self, padding=10)
         controls.pack(fill='x')
@@ -1073,6 +1075,12 @@ class WatchWindow(tk.Toplevel):
         self.start_button.pack(side='left', padx=8)
         self.stop_button = ttk.Button(controls, text='Stop', command=self.stop, state='disabled')
         self.stop_button.pack(side='left')
+        self.checksum = tk.BooleanVar(self, False)
+        ttk.Checkbutton(controls, text='Checksum', variable=self.checksum).pack(
+            side='left', padx=(8, 0))
+        self.export_button = ttk.Button(
+            controls, text='Export session…', command=self.export, state='disabled')
+        self.export_button.pack(side='left', padx=(8, 0))
         self.instructions = ttk.Label(self)
         self.instructions.pack(anchor='w', padx=10)
         self.hint()
@@ -1114,12 +1122,15 @@ class WatchWindow(tk.Toplevel):
             return
         self.source = watch.Watch(path, kind)
         self.active_limits = limits
+        self.session = watch.Session(kind, False, limits)
+        self.ended = None
         self.alerts = 0
         self.table.delete(*self.table.get_children())
         self.status.configure(text='Starting at the end of the file…')
         for widget in (self.start_button, self.kind, self.limits):
             widget.configure(state='disabled')
         self.stop_button.configure(state='normal')
+        self.export_button.configure(state='disabled')
         self._poll()
 
     def _poll(self):
@@ -1136,9 +1147,10 @@ class WatchWindow(tk.Toplevel):
             return
         self.timer = None
         if report is None:
-            self.stop()
+            self.stop(exportable=False)
             self.status.configure(text='Stopped · Check file access, format and line length.')
             return
+        self.session.add(report)
         exceeded = report.get('exceeded', [])
         counts = ', '.join(f'{k}={v}' for k, v in report[self.source.field].items() if v)
         self.alerts += bool(exceeded)
@@ -1154,7 +1166,8 @@ class WatchWindow(tk.Toplevel):
         self.status.configure(text=f'{state} · Every 2 seconds · Polls over limit: {self.alerts}')
         self.timer = self.after(2000, self._poll)
 
-    def stop(self):
+    def stop(self, exportable=True):
+        active = self.source is not None
         if self.timer is not None:
             self.after_cancel(self.timer)
         self.source = self.timer = self.results = None
@@ -1162,7 +1175,29 @@ class WatchWindow(tk.Toplevel):
         self.stop_button.configure(state='disabled')
         self.kind.configure(state='readonly')
         self.limits.configure(state='normal')
+        if active and exportable and self.session is not None and self.session.polls:
+            self.ended = 'stopped'
+            self.export_button.configure(state='normal')
+        elif active:
+            self.ended = None
+            self.export_button.configure(state='disabled')
         self.status.configure(text=f'Stopped · Polls over limit: {self.alerts}')
+
+    def export(self):
+        if self.ended is None or self.session is None:
+            return
+        path = filedialog.asksaveasfilename(
+            parent=self, title='Choose a new watch-session report',
+            defaultextension='.json', filetypes=[('JSON', '*.json')])
+        if not path:
+            return
+        try:
+            result = watch.export_session(
+                self.session, self.ended, Path(path), self.checksum.get())
+        except ValueError as exc:
+            self.status.configure(text=str(exc))
+            return
+        self.status.configure(text=result)
 
     def destroy(self):
         self.stop()

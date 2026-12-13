@@ -955,3 +955,7 @@ python3 odis.py verify-export ./watch-session.json
 ```
 
 `--summary-output` requires a finite positive `--polls` value and writes a new mode-`0600` JSON file only after the final successful poll or an explicit `--stop-on-alert` result. The summary contains the kind, `from_start`, completion reason, public limits and aggregate poll, line, event, counter and alert totals. It contains no path, source digest or log content and creates no notebook record. A read failure or Ctrl+C publishes nothing. Existing destination or checksum files are never overwritten.
+
+## 0.55.1 · Export a stopped desktop watch
+
+The watch window aggregates every completed poll, including rows older than the 100 displayed entries. Choose **Stop**, optionally enable **Checksum**, then select **Export session…**. The protected JSON uses `ended: stopped` and the same content-free fields as the CLI report. A new start clears the previous aggregate and disables export until that run is stopped. A read failure or closing the window does not publish a file. The report can be checked through **Verify export…** or `verify-export`.

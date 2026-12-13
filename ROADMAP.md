@@ -425,3 +425,7 @@ Both interfaces surface up to three consecutive missing polls during rotation. T
 ## 0.55.0 · Verifiable log-watch session export
 
 A finite foreground watch can explicitly write one protected content-free session summary with an optional SHA-256 sidecar. It aggregates poll, line, event, counter and alert totals plus public limits and completion reason, while retaining no path, source digest, log content, notebook record or model data. Alert termination can export the completed prefix; interruption and read failure publish nothing.
+
+## 0.55.1 · Desktop watch-session export
+
+The local watch window aggregates every accepted poll independently of its 100-row display and enables protected session export only after explicit Stop. An optional checksum uses the shared verifier; restarting clears the prior aggregate, while read failure, close and in-flight results never publish automatically. No path, log line, source digest, notebook data or model request enters the report.

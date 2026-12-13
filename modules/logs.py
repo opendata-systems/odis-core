@@ -14,6 +14,7 @@ CHUNK_BYTES = 64 * 1024
 LEVEL_PATTERN = re.compile(
     rb'(?<![A-Za-z0-9_])(CRITICAL|FATAL|ERROR|WARN(?:ING)?|INFO|DEBUG|TRACE)'
     rb'(?![A-Za-z0-9_])', re.IGNORECASE)
+SYSLOG_PRI_PATTERN = re.compile(rb'^<([0-9]{1,3})>')
 
 
 def _normalize_level(value):
@@ -53,10 +54,32 @@ def _structured_level(line):
     return None
 
 
+def _syslog_level(line):
+    match = SYSLOG_PRI_PATTERN.match(line)
+    if match is None:
+        return None
+    priority = int(match.group(1))
+    if priority > 191:
+        return None
+    severity = priority % 8
+    if severity <= 2:
+        return 'critical'
+    if severity == 3:
+        return 'error'
+    if severity == 4:
+        return 'warning'
+    if severity <= 6:
+        return 'info'
+    return 'debug'
+
+
 def _level(line):
     structured = _structured_level(line)
     if structured is not None:
         return structured
+    syslog = _syslog_level(line)
+    if syslog is not None:
+        return syslog
     match = LEVEL_PATTERN.search(line)
     if match is None:
         return 'unknown'

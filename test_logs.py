@@ -100,6 +100,27 @@ class LogSummary(unittest.TestCase):
             self.assertNotIn('private-token', output)
             self.assertNotIn(str(path), output)
 
+    def test_rfc_syslog_priority_precedes_message_words(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            path = folder / 'syslog.log'
+            content = (
+                b'<2>1 host app - - - critical by PRI\n'
+                b'<11>1 host app - - - ordinary text\n'
+                b'<12>1 host app - - - warning by PRI\n'
+                b'<14>1 host app - - - ERROR text but informational PRI\n'
+                b'<15>1 host app - - - debug by PRI\n'
+                b'<999> invalid PRI INFO lexical fallback\n')
+            path.write_bytes(content)
+            output = self.cli(folder / 'unused', 'log-summary', path)
+            result = json.loads(output)
+            self.assertEqual(result['levels'], {
+                'critical': 1, 'error': 1, 'warning': 1,
+                'info': 2, 'debug': 1, 'unknown': 0,
+            })
+            self.assertNotIn('host app', output)
+            self.assertNotIn(str(path), output)
+
     def test_file_change_during_read_is_rejected_without_partial_output(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

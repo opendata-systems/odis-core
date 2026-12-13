@@ -601,6 +601,10 @@ For a valid JSON object line, ODIS first checks string fields `level`, `severity
 
 Every offline log operation fingerprints the already opened file before and after its streaming pass. A change in file identity, size or modification time aborts with `Log file changed during read`; no digest, counts, path or partial report is returned. ODIS does not lock, copy or retry an active log automatically. Use a rotated, snapshotted or otherwise stable approved file when the producer is still writing.
 
+## 0.38.0 · RFC syslog PRI severity
+
+A non-JSON line beginning with a valid syslog PRI such as `<11>` is classified by `PRI % 8`: emergency through critical map to `critical`, error to `error`, warning to `warning`, notice/informational to `info`, and debug to `debug`. PRI must be an integer from 0 through 191. A valid PRI takes priority over severity words in the message; an invalid prefix falls back to the existing lexical classifier. Host, application, structured data and message text are never returned or stored.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

@@ -277,3 +277,7 @@ Valid JSON object lines prefer recognized string values from `level`, `severity`
 ## 0.37.1 · Stable log snapshot verification
 
 The shared offline reader fingerprints the opened file before and after streaming and rejects size, modification-time or identity changes instead of returning a potentially mixed digest and counts. All summary, check, comparison and export paths inherit the content-free failure without adding locks, background retries, paths or partial results.
+
+## 0.38.0 · RFC syslog PRI severity
+
+Lines beginning with a valid RFC syslog priority from 0 through 191 derive severity from `PRI % 8` before lexical scanning. Invalid priorities retain the prior fallback, message words cannot override a valid PRI, and only the existing aggregate levels are returned without parsing or storing host, application or message fields.

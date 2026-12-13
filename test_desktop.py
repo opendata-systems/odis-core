@@ -70,6 +70,8 @@ class Window(unittest.TestCase):
                 window.export_button.invoke()
             report = json.loads(exported.read_text('utf8'))
             self.assertEqual(report['ended'], 'stopped')
+            self.assertRegex(report['started_utc'], r'^\d{4}-\d{2}-\d{2}T')
+            self.assertGreaterEqual(report['ended_utc'], report['started_utc'])
             self.assertEqual(report['kind'], 'access')
             self.assertEqual(report['polls'], 102)
             self.assertEqual(report['statuses']['5xx'], 1)

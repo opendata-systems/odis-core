@@ -1,4 +1,5 @@
 """Foreground, in-memory polling of one local append-only log."""
+from datetime import datetime, timezone
 import os
 import stat
 import time
@@ -9,6 +10,10 @@ from modules import logs
 BATCH_BYTES = 4 * 1024 * 1024
 ANCHOR_BYTES = 64
 MAX_MISSING_POLLS = 3
+
+
+def _utc():
+    return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
 def _anchor(stream, offset):
@@ -132,6 +137,9 @@ class Session:
         self.events = dict.fromkeys(
             ('started', 'update', 'reset', 'replaced', 'resumed', 'missing'), 0)
         self.counts = dict.fromkeys(labels, 0)
+        self.started_utc = _utc()
+        self.ended_utc = None
+        self.ended = None
 
     def add(self, report):
         self.polls += 1
@@ -141,11 +149,22 @@ class Session:
         for name, count in report[self.field].items():
             self.counts[name] += count
 
-    def report(self, ended):
+    def finish(self, ended):
+        if self.ended is None:
+            self.ended = ended
+            self.ended_utc = _utc()
+        elif self.ended != ended:
+            raise ValueError('Watch session already has a different completion reason')
+
+    def report(self):
+        if self.ended is None:
+            raise ValueError('Stop the watch session before export')
         return {
             'kind': self.kind,
             'from_start': self.from_start,
-            'ended': ended,
+            'started_utc': self.started_utc,
+            'ended_utc': self.ended_utc,
+            'ended': self.ended,
             'polls': self.polls,
             'lines': self.lines,
             'alert_polls': self.alert_polls,
@@ -156,14 +175,19 @@ class Session:
 
 
 def export_session(session, ended, output, checksum=False):
+    session.finish(ended)
     return logs._export_report(
-        session.report(ended), output, checksum,
+        session.report(), output, checksum,
         'log-watch-session', 'log watch session')
 
 
-def validate_session_output(output):
+def validate_session_output(output, checksum=False):
     if output is not None and output.suffix.lower() != '.json':
         raise ValueError('Choose a new .json file')
+    if output is not None:
+        sidecar = str(output) + '.sha256'
+        if os.path.lexists(output) or (checksum and os.path.lexists(sidecar)):
+            raise ValueError('Destination or checksum exists. Choose a new .json file.')
 
 
 def reports(path, kind, from_start, interval, polls, limits=None):

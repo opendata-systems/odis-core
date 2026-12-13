@@ -433,3 +433,7 @@ The local watch window aggregates every accepted poll independently of its 100-r
 ## 0.55.2 · Desktop existing-line consent
 
 The watch window can explicitly include complete lines already present when Start is selected. The choice is locked for the active run, bound into the session summary and restored for the next review; the default continues to follow only new data. Existing read bounds, rotation behavior, content-free display and local-only operation remain unchanged.
+
+## 0.56.0 · Watch-session UTC bounds
+
+CLI and desktop session exports include second-resolution UTC start and completion times captured once in memory and frozen at explicit completion. CLI export destinations and requested sidecars are preflighted before the source is opened, while atomic publication still protects against races. No source path, log content, device identity or background clock history is retained.

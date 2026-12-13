@@ -963,3 +963,7 @@ The watch window aggregates every completed poll, including rows older than the 
 ## 0.55.2 · Include existing lines in the desktop watch
 
 Enable **Include existing** before **Choose file & start…** to process complete lines already in the selected file. The option is locked while the watch runs and its value is recorded as `from_start` in an exported session summary. It remains off by default, so an ordinary start follows only newly completed lines. Per-poll bounds, thresholds and rotation handling are identical in both modes.
+
+## 0.56.0 · Session time bounds
+
+Watch-session exports include `started_utc` and `ended_utc` in `YYYY-MM-DDTHH:MM:SSZ` form. The start is captured when the watch is configured; completion is captured once at the final CLI result or explicit desktop Stop, so repeated exports of the same stopped desktop session retain identical bounds. No intermediate timestamps or device identity are stored. The CLI also rejects an existing destination or requested checksum sidecar before opening the source, while atomic no-overwrite publication remains authoritative if a file appears later.

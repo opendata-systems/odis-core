@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs, watch)
 from modules.adapters import generate
 
-VERSION = '0.55.2'
+VERSION = '0.56.0'
 
 
 def connect(home):
@@ -551,7 +551,7 @@ def main(argv=None):
                 raise ValueError('--summary-output requires --polls')
             if args.checksum and args.summary_output is None:
                 raise ValueError('--checksum requires --summary-output')
-            watch.validate_session_output(args.summary_output)
+            watch.validate_session_output(args.summary_output, args.checksum)
             alerted = False
             session = watch.Session(args.kind, args.from_start, limits)
             for report in watch.reports(args.path, args.kind, args.from_start,

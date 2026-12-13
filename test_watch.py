@@ -120,6 +120,10 @@ class LogWatch(unittest.TestCase):
         self.assertEqual(len(rows), 3)
         self.assertEqual(rows[-1], 'Exported log watch session')
         report = json.loads(output.read_text('utf8'))
+        started = report.pop('started_utc')
+        ended = report.pop('ended_utc')
+        self.assertRegex(started, r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$')
+        self.assertGreaterEqual(ended, started)
         self.assertEqual(report, {
             'kind': 'severity', 'from_start': True, 'ended': 'polls',
             'polls': 2, 'lines': 3, 'alert_polls': 2,
@@ -156,7 +160,28 @@ class LogWatch(unittest.TestCase):
             self.cli('--summary-output', output, code=1, finite=False)
             self.cli('--checksum', code=1)
             self.cli('--summary-output', output.with_suffix('.txt'), code=1)
+            output.write_text('existing', encoding='utf8')
+            self.cli('--summary-output', output, code=1)
+            output.unlink()
+            Path(str(output) + '.sha256').write_text('existing', encoding='ascii')
+            self.cli('--summary-output', output, '--checksum', code=1)
         opened.assert_not_called()
+
+    def test_session_time_bounds_are_frozen_at_completion(self):
+        with patch('modules.watch._utc', side_effect=[
+                '2026-12-13T10:00:00Z', '2026-12-13T10:01:00Z']) as clock:
+            session = watch.Session('severity', False, {})
+            session.add({'event': 'started', 'lines': 0,
+                         'levels': dict.fromkeys(logs.KINDS['severity'][1], 0),
+                         'backlog_bytes': 0})
+            session.finish('stopped')
+            first = session.report()
+            session.finish('stopped')
+            second = session.report()
+        self.assertEqual(first, second)
+        self.assertEqual(first['started_utc'], '2026-12-13T10:00:00Z')
+        self.assertEqual(first['ended_utc'], '2026-12-13T10:01:00Z')
+        self.assertEqual(clock.call_count, 2)
 
     def test_permission_error_is_not_a_rotation_gap(self):
         source = watch.Watch(self.path)

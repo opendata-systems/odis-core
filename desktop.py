@@ -1184,6 +1184,7 @@ class WatchWindow(tk.Toplevel):
         self.from_start_button.configure(state='normal')
         if active and exportable and self.session is not None and self.session.polls:
             self.ended = 'stopped'
+            self.session.finish(self.ended)
             self.export_button.configure(state='normal')
         elif active:
             self.ended = None

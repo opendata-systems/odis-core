@@ -193,3 +193,7 @@ The CLI writes one asset's thresholded coverage summary to a new mode-0600 JSON 
 ## 0.25.1 · Desktop heartbeat summary export
 
 The local heartbeat window exports the complete coverage summary only after an explicit refresh at the same threshold. The action uses the protected CLI path, optionally writes a SHA-256 sidecar, rejects a changed or unreviewed threshold, and exposes no names, credentials or model output.
+
+## 0.26.0 · Read-only heartbeat summary API
+
+Authenticated loopback clients can read the same thresholded coverage summary through a strictly validated endpoint. The response remains metadata-only, excludes names and credentials, uses the fixed 127.0.0.1 service, and adds no write access, schema changes, background work or model calls.

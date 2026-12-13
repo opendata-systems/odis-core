@@ -14,6 +14,7 @@ from modules import history, monitor
 HEARTBEAT_PATH = re.compile(r'/v1/assets/([1-9][0-9]*)/heartbeat')
 HEARTBEAT_HISTORY_PATH = re.compile(r'/v1/assets/([1-9][0-9]*)/heartbeats')
 HEARTBEAT_GAPS_PATH = re.compile(r'/v1/assets/([1-9][0-9]*)/heartbeat-gaps')
+HEARTBEAT_SUMMARY_PATH = re.compile(r'/v1/assets/([1-9][0-9]*)/heartbeat-summary')
 
 
 def validate_token(token):
@@ -111,6 +112,19 @@ def _heartbeat_gaps(database, asset_id, query):
             'next_before': gaps[-1]['to_id'] if gaps else None}
 
 
+def _heartbeat_summary(database, asset_id, query):
+    values = parse_qs(query, keep_blank_values=True)
+    if set(values) - {'longer_than'} or any(len(items) != 1 for items in values.values()):
+        raise ValueError('Invalid heartbeat summary query')
+    try:
+        longer_than = int(values.get('longer_than', ['300'])[0])
+    except (TypeError, ValueError):
+        raise ValueError('Invalid heartbeat summary query') from None
+    uri = database.resolve().as_uri() + '?mode=ro'
+    with closing(sqlite3.connect(uri, uri=True)) as db:
+        return json.loads(monitor.heartbeat_summary(db, asset_id, longer_than))
+
+
 def _collector_token(headers):
     values = headers.get_all('Authorization', [])
     if len(values) != 1 or not values[0].startswith('Bearer '):
@@ -187,11 +201,13 @@ def make_server(database, port, token, version):
             path = request.path
             heartbeat_history = HEARTBEAT_HISTORY_PATH.fullmatch(path)
             heartbeat_gaps = HEARTBEAT_GAPS_PATH.fullmatch(path)
+            heartbeat_summary = HEARTBEAT_SUMMARY_PATH.fullmatch(path)
             if path == '/health':
                 self.reply(200, {'status': 'ok', 'version': version})
                 return
             if path not in ('/v1/status', '/v1/history', '/v1/assets') \
-                    and heartbeat_history is None and heartbeat_gaps is None:
+                    and heartbeat_history is None and heartbeat_gaps is None \
+                    and heartbeat_summary is None:
                 self.reply(404, {'error': 'not_found'})
                 return
             if not self.authorized():
@@ -212,7 +228,7 @@ def make_server(database, port, token, version):
                     if asset_id > 9223372036854775807:
                         raise ValueError('Invalid asset ID')
                     body = _heartbeat_history(database, asset_id, request.query)
-                else:
+                elif heartbeat_gaps is not None:
                     raw_asset_id = heartbeat_gaps.group(1)
                     if len(raw_asset_id) > 19:
                         raise ValueError('Invalid asset ID')
@@ -220,6 +236,14 @@ def make_server(database, port, token, version):
                     if asset_id > 9223372036854775807:
                         raise ValueError('Invalid asset ID')
                     body = _heartbeat_gaps(database, asset_id, request.query)
+                else:
+                    raw_asset_id = heartbeat_summary.group(1)
+                    if len(raw_asset_id) > 19:
+                        raise ValueError('Invalid asset ID')
+                    asset_id = int(raw_asset_id)
+                    if asset_id > 9223372036854775807:
+                        raise ValueError('Invalid asset ID')
+                    body = _heartbeat_summary(database, asset_id, request.query)
                 self.reply(200, body)
             except ValueError:
                 self.reply(400, {'error': 'invalid_query'})

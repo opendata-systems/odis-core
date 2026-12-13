@@ -446,3 +446,14 @@ The JSON contains the same asset ID, explicit threshold, event count and bounds,
 ## 0.25.1 · Desktop heartbeat summary export
 
 In the heartbeat history window, choose **Refresh summary** for the current **Gap over (seconds)** value, optionally enable **Write .sha256 sidecar**, then choose **Export summary…**. Export is refused until a summary has been loaded and whenever the threshold has changed since that refresh. The protected CLI path writes the complete current summary, independently of the visible timeline page; it remains a review aid rather than an incident verdict and can be checked offline with **Verify export…**.
+
+## 0.26.0 · Read-only heartbeat summary API
+
+Authenticated local clients can request the same coverage summary without opening the desktop:
+
+```sh
+curl -H "Authorization: Bearer $ODIS_API_TOKEN" \
+  "http://127.0.0.1:8765/v1/assets/1/heartbeat-summary?longer_than=300"
+```
+
+The optional threshold defaults to 300 seconds and must be a single integer from 1 through 86400. The endpoint returns the same asset ID, threshold, event count and bounds, gap count and longest positive interval. It is read-only, metadata-only and loopback-only; unknown assets, duplicate or unknown parameters and malformed values are rejected without returning names, credentials, receipt hashes or model output.

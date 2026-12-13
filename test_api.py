@@ -197,6 +197,46 @@ class LocalAPI(unittest.TestCase):
             status, _, body = self.request(path, self.token)
             self.assertEqual((status, body), (400, {'error': 'invalid_query'}))
 
+    def test_heartbeat_summary_is_authenticated_and_metadata_only(self):
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(odis.main(['--home', str(self.home), 'asset-add', 'server-1']), 0)
+            for _ in range(4):
+                self.assertEqual(odis.main(['--home', str(self.home), 'heartbeat', '1']), 0)
+        with closing(sqlite3.connect(self.home / 'memory.sqlite3')) as db, db:
+            db.executemany('UPDATE heartbeats SET received_utc=? WHERE id=?', [
+                ('2000-01-01 00:00:00', 1), ('2000-01-01 00:00:10', 2),
+                ('2000-01-01 00:10:10', 3), ('2000-01-01 00:10:30', 4),
+            ])
+        path = '/v1/assets/1/heartbeat-summary?longer_than=60'
+        self.assertEqual(self.request(path)[0], 401)
+        status, _, body = self.request(path, self.token)
+        self.assertEqual(status, 200)
+        self.assertEqual(body, {
+            'asset': 1, 'longer_than': 60, 'heartbeat_count': 4,
+            'first_received_utc': '2000-01-01 00:00:00',
+            'last_received_utc': '2000-01-01 00:10:30',
+            'gap_count': 1, 'longest_gap_seconds': 600,
+        })
+        self.assertNotIn('server-1', json.dumps(body))
+        self.assertNotIn('token', json.dumps(body))
+        self.assertNotIn('key_hash', json.dumps(body))
+        self.assertEqual(self.request('/v1/assets/1/heartbeat-summary',
+                                      self.token, 'POST')[0], 405)
+
+    def test_heartbeat_summary_query_is_strict(self):
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(odis.main(['--home', str(self.home), 'asset-add', 'server-1']), 0)
+        for query in ('longer_than=0', 'longer_than=86401', 'longer_than=x',
+                      'longer_than=', 'longer_than=1&longer_than=2', 'unknown=1'):
+            with self.subTest(query=query):
+                status, _, body = self.request(
+                    '/v1/assets/1/heartbeat-summary?' + query, self.token)
+                self.assertEqual((status, body), (400, {'error': 'invalid_query'}))
+        for path in ('/v1/assets/99/heartbeat-summary',
+                     '/v1/assets/999999999999999999999/heartbeat-summary'):
+            status, _, body = self.request(path, self.token)
+            self.assertEqual((status, body), (400, {'error': 'invalid_query'}))
+
     def enroll(self, name='server-1'):
         target = self.home.parent / (name + '.json')
         with redirect_stdout(io.StringIO()):

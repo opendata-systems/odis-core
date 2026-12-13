@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor)
 from modules.adapters import generate
 
-VERSION = '0.26.0'
+VERSION = '0.27.0'
 
 
 def connect(home):
@@ -44,6 +44,8 @@ def run(db, args):
         return monitor.enroll(db, args.id, args.output)
     if args.action == 'assets':
         return monitor.assets(db, args.stale_after)
+    if args.action == 'asset-summary':
+        return monitor.asset_summary(db, args.stale_after)
     if args.action == 'asset-export':
         return monitor.export_file(db, args.output, args.stale_after, args.checksum)
     if args.action == 'asset-heartbeat-export':
@@ -146,6 +148,9 @@ def main(argv=None):
                         help='Write a new protected .json credential file')
     assets = sub.add_parser('assets', help='List assets and heartbeat state')
     assets.add_argument('--stale-after', type=int, default=300, metavar='SECONDS')
+    asset_summary = sub.add_parser('asset-summary', allow_abbrev=False,
+                                   help='Count fleet heartbeat states without names')
+    asset_summary.add_argument('--stale-after', type=int, default=300, metavar='SECONDS')
     asset_export = sub.add_parser('asset-export', allow_abbrev=False,
                                   help='Write a new secret-free asset-state JSON file')
     asset_export.add_argument('--output', type=Path, required=True)

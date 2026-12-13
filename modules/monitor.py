@@ -241,6 +241,33 @@ def assets(db, stale_after=300):
     return json.dumps(result, ensure_ascii=False, indent=2)
 
 
+def asset_summary(db, stale_after=300):
+    """Return fleet heartbeat-state counts without asset names or credentials."""
+    if not 1 <= stale_after <= 86400:
+        raise ValueError('Use a stale threshold of 1–86400 seconds')
+    row = db.execute('''
+        WITH latest AS (
+            SELECT asset_id, MAX(received_utc) AS last_seen_utc
+            FROM heartbeats GROUP BY asset_id
+        ), classified AS (
+            SELECT CASE
+                       WHEN latest.last_seen_utc IS NULL THEN 'never'
+                       WHEN strftime('%s','now') - strftime('%s',latest.last_seen_utc) > ?
+                           THEN 'stale'
+                       ELSE 'online'
+                   END AS state
+            FROM assets LEFT JOIN latest ON latest.asset_id=assets.id
+        )
+        SELECT COUNT(*),
+               COALESCE(SUM(state='online'),0),
+               COALESCE(SUM(state='stale'),0),
+               COALESCE(SUM(state='never'),0)
+        FROM classified
+    ''', (stale_after,)).fetchone()
+    result = dict(zip(('asset_count', 'online', 'stale', 'never'), row))
+    return json.dumps({'stale_after': stale_after, **result}, ensure_ascii=False, indent=2)
+
+
 def _file_digest(path):
     digest = hashlib.sha256()
     with path.open('rb') as stream:

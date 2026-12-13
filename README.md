@@ -457,3 +457,13 @@ curl -H "Authorization: Bearer $ODIS_API_TOKEN" \
 ```
 
 The optional threshold defaults to 300 seconds and must be a single integer from 1 through 86400. The endpoint returns the same asset ID, threshold, event count and bounds, gap count and longest positive interval. It is read-only, metadata-only and loopback-only; unknown assets, duplicate or unknown parameters and malformed values are rejected without returning names, credentials, receipt hashes or model output.
+
+## 0.27.0 · Fleet heartbeat-state summary
+
+Count fleet states without exposing the asset registry:
+
+```sh
+python3 odis.py asset-summary --stale-after 300
+```
+
+The local JSON contains the explicit threshold, total asset count and online, stale and never-seen counts. It applies the same state rules as `assets`, but returns no asset names, heartbeat timestamps, credentials, receipt hashes or model output. The command is read-only, performs no background polling and treats the counts as operator context rather than proof of an incident.

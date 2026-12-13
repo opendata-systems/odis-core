@@ -197,3 +197,7 @@ The local heartbeat window exports the complete coverage summary only after an e
 ## 0.26.0 · Read-only heartbeat summary API
 
 Authenticated loopback clients can read the same thresholded coverage summary through a strictly validated endpoint. The response remains metadata-only, excludes names and credentials, uses the fixed 127.0.0.1 service, and adds no write access, schema changes, background work or model calls.
+
+## 0.27.0 · Fleet heartbeat-state summary
+
+The local CLI counts registered assets in online, stale and never-seen states at an explicit threshold without returning asset names or event details. The deterministic read shares the existing state rules, changes no rows or schema, performs no background work and requires no model.

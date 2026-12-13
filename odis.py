@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.32.2'
+VERSION = '0.33.0'
 
 
 def connect(home):
@@ -136,6 +136,12 @@ def main(argv=None):
     log_summary.add_argument('path', type=Path)
     log_summary.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
                              metavar='BYTES')
+    log_check = sub.add_parser(
+        'log-check', allow_abbrev=False,
+        help='Exit 2 when a bounded local log contains critical or error lines')
+    log_check.add_argument('path', type=Path)
+    log_check.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
+                           metavar='BYTES')
     log_summary_export = sub.add_parser(
         'log-summary-export', allow_abbrev=False,
         help='Write a protected content-free log summary JSON')
@@ -301,6 +307,15 @@ def main(argv=None):
         try:
             print(logs.summarize(args.path, args.max_bytes))
             return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'log-check':
+        try:
+            output = logs.summarize(args.path, args.max_bytes)
+            print(output)
+            levels = json.loads(output)['levels']
+            return 2 if levels['critical'] or levels['error'] else 0
         except ValueError as exc:
             print(exc, file=sys.stderr)
             return 1

@@ -245,3 +245,7 @@ The CLI writes the content-free log summary to a new mode-0600 JSON file with an
 ## 0.32.2 · Desktop log summary review
 
 The local interface opens a chosen log only after explicit user action and displays the same content-free summary in a separate window. Protected export is bound to the reviewed source SHA-256 and is rejected if the file changes, with optional checksum output and no paths, lines, model calls or background reads.
+
+## 0.33.0 · Machine-readable log check
+
+The offline CLI emits the same content-free bounded log summary and exits with status 2 when at least one line is classified critical or error, 0 otherwise, and 1 for invalid input or runtime failure. It creates no scheduler or notebook and treats lexical severity as an operator signal, never proof of an incident.

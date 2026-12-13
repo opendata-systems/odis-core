@@ -568,3 +568,13 @@ The JSON contains only the same counts and source SHA-256. On POSIX, it and the 
 ## 0.32.2 · Desktop log summary review
 
 Choose **Log summary…** in the main window and explicitly select a local log. ODIS opens a separate window containing only counts and SHA-256, never the path or log lines. **Export reviewed summary…** uses the protected no-overwrite flow and binds it to the displayed source digest; if the log changes after review, export is refused. A `.sha256` sidecar remains optional, and no background read or model request occurs.
+
+## 0.33.0 · Machine-readable log check
+
+Use the bounded offline classifier in an explicit local supervisor or CI check:
+
+```sh
+python3 odis.py log-check ./synthetic-server.log
+```
+
+The command prints the same content-free JSON and exits `2` if any non-empty line is classified `critical` or `error`, `0` otherwise, and `1` for invalid input or a runtime error. Warning-only logs return `0`. It creates no notebook or schedule, performs no network request, and never prints the path or lines. This is a coarse lexical attention signal; operators must inspect the original authorized source before drawing a security conclusion.

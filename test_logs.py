@@ -147,6 +147,30 @@ class LogSummary(unittest.TestCase):
             self.assertIn('lowercase hex', output)
             self.assertFalse(invalid.exists())
 
+    def test_log_check_distinguishes_attention_from_errors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            home = folder / 'unused'
+            routine = folder / 'routine.log'
+            routine.write_bytes(b'INFO started\nWARNING synthetic warning\n')
+            result = json.loads(self.cli(home, 'log-check', routine))
+            self.assertEqual(result['levels']['critical'], 0)
+            self.assertEqual(result['levels']['error'], 0)
+            attention = folder / 'attention.log'
+            attention.write_bytes(
+                b'INFO started\nERROR private-user rejected\nFATAL private-token hidden\n')
+            output = self.cli(home, 'log-check', attention, code=2)
+            result = json.loads(output)
+            self.assertEqual(result['levels']['critical'], 1)
+            self.assertEqual(result['levels']['error'], 1)
+            self.assertNotIn('private-user', output)
+            self.assertNotIn('private-token', output)
+            self.assertNotIn(str(attention), output)
+            output = self.cli(home, 'log-check', attention, '--max-bytes', 4, code=1)
+            self.assertIn('exceeds', output)
+            self.assertNotIn(str(attention), output)
+            self.assertFalse(home.exists())
+
     @unittest.skipUnless(hasattr(os, 'O_NOFOLLOW'), 'No no-follow file flag')
     def test_symlink_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

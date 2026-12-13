@@ -843,6 +843,17 @@ python3 odis.py adapter-list
 
 The JSON lists each adapter's text and vision capability and its fixed loopback transport, host, port and path. It contains no installed model names and performs no discovery request. Ollama remains text-and-vision on `127.0.0.1:11434`; `openai-local` remains text-only on `127.0.0.1:8080`. Dispatch checks and the desktop use the same registry, so **Review PNG question…** is disabled while a text-only adapter is selected and becomes available again when a vision-capable adapter is selected. Existing plans, approval digests, databases and endpoints are unchanged.
 
+## 0.50.1 · Consent-gated local adapter smoke check
+
+After verifying the selected service and model are offline and trusted, send one fixed synthetic text prompt:
+
+```sh
+python3 odis.py adapter-check --adapter ollama --model MODEL --allow-local
+python3 odis.py adapter-check --adapter openai-local --model MODEL --allow-local
+```
+
+Without `--allow-local`, no request is sent. The command validates the adapter and model first, then makes exactly one request through the existing fixed loopback transport. It opens no notebook, records no run and prints neither the model name nor the reply. Success returns only the public adapter name and `text: passed`; failures use one fixed message without exception details. This checks transport and a nonempty completed reply, not model accuracy, privacy, locality of the server's own backend or vision support. There is no retry, discovery or remote fallback.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

@@ -381,3 +381,7 @@ The local firewall-summary window explicitly selects a plain or gzip baseline an
 ## 0.50.0 · Offline adapter capability registry
 
 A single fixed registry describes text and vision support plus the loopback transport of every adapter. The offline CLI lists this public metadata without opening the notebook or probing services, dispatch validation uses the same registry, and the desktop enables PNG question review only when the selected adapter declares vision support; endpoints, database compatibility and approval digests remain unchanged.
+
+## 0.50.1 · Consent-gated local adapter smoke check
+
+The CLI can send one fixed synthetic text prompt to either registered adapter only with explicit `--allow-local`. It validates the adapter and model before connecting, opens no notebook, stores nothing and returns only the adapter name with a passed state; replies, model names and exception details are suppressed on both success and failure, and no retry, discovery or remote fallback is added.

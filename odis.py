@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.50.0'
+VERSION = '0.50.1'
 
 
 def connect(home):
@@ -126,6 +126,12 @@ def main(argv=None):
     sub = p.add_subparsers(dest='action', required=True)
     sub.add_parser('adapter-list', allow_abbrev=False,
                    help='List fixed local adapter capabilities without probing services')
+    adapter_check = sub.add_parser(
+        'adapter-check', allow_abbrev=False,
+        help='Send one synthetic text smoke check to a selected local adapter')
+    adapter_check.add_argument('--adapter', choices=adapters.NAMES, required=True)
+    adapter_check.add_argument('--model', required=True)
+    adapter_check.add_argument('--allow-local', action='store_true')
     server = sub.add_parser('serve', help='Run the authenticated loopback API')
     server.add_argument('--port', type=int, default=8765)
     agent = sub.add_parser('agent-heartbeat', allow_abbrev=False,
@@ -487,6 +493,21 @@ def main(argv=None):
     if args.action == 'adapter-list':
         print(json.dumps(adapters.describe(), indent=2))
         return 0
+    if args.action == 'adapter-check':
+        try:
+            adapters.check(args.adapter, args.model)
+            if not args.allow_local:
+                raise PermissionError(
+                    'Use --allow-local for a synthetic adapter check')
+            generate(args.adapter, args.model, 'Reply with the word ODIS.')
+            print(json.dumps({'adapter': args.adapter, 'text': 'passed'}))
+            return 0
+        except PermissionError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+        except (ValueError, OSError, http.client.HTTPException, TimeoutError):
+            print('Local adapter text check failed', file=sys.stderr)
+            return 1
     if args.action == 'agent-heartbeat':
         try:
             print(collector.heartbeat(args.credential, args.port))

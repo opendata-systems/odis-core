@@ -1,4 +1,4 @@
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
 from pathlib import Path
@@ -33,6 +33,43 @@ class OpenAILocal(unittest.TestCase):
             self.assertTrue(report[0]['vision'])
             self.assertEqual(report[1]['port'], 8080)
             self.assertFalse(report[1]['vision'])
+            self.assertFalse(home.exists())
+
+    def test_adapter_check_requires_consent_and_omits_reply_and_errors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / 'unused'
+            stream = io.StringIO()
+            with patch('odis.generate') as generate, \
+                    redirect_stdout(stream), redirect_stderr(stream):
+                self.assertEqual(odis.main([
+                    '--home', str(home), 'adapter-check',
+                    '--adapter', 'openai-local', '--model', 'demo']), 1)
+            generate.assert_not_called()
+            self.assertIn('--allow-local', stream.getvalue())
+            stream = io.StringIO()
+            with patch('odis.generate', return_value='sensitive reply') as generate, \
+                    redirect_stdout(stream), redirect_stderr(stream):
+                self.assertEqual(odis.main([
+                    '--home', str(home), 'adapter-check',
+                    '--adapter', 'openai-local', '--model', 'private-model',
+                    '--allow-local']), 0)
+            generate.assert_called_once_with(
+                'openai-local', 'private-model', 'Reply with the word ODIS.')
+            report = json.loads(stream.getvalue())
+            self.assertEqual(report, {
+                'adapter': 'openai-local', 'text': 'passed'})
+            self.assertNotIn('sensitive', stream.getvalue())
+            self.assertNotIn('private-model', stream.getvalue())
+            stream = io.StringIO()
+            with patch('odis.generate', side_effect=TimeoutError('sensitive detail')), \
+                    redirect_stdout(stream), redirect_stderr(stream):
+                self.assertEqual(odis.main([
+                    '--home', str(home), 'adapter-check',
+                    '--adapter', 'ollama', '--model', 'private-model',
+                    '--allow-local']), 1)
+            self.assertEqual(stream.getvalue(), 'Local adapter text check failed\n')
+            self.assertNotIn('sensitive', stream.getvalue())
+            self.assertNotIn('private-model', stream.getvalue())
             self.assertFalse(home.exists())
 
     @patch('modules.openai_local.http.client.HTTPConnection')

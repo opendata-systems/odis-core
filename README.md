@@ -564,3 +564,7 @@ python3 odis.py verify-export ./log-summary.json
 ```
 
 The JSON contains only the same counts and source SHA-256. On POSIX, it and the sidecar use mode `0600`; existing destinations are never replaced, and a sidecar conflict removes the newly linked JSON. Neither the source nor destination path is printed or stored, no notebook is created, and offline verification detects later changes but does not authenticate who created the report.
+
+## 0.32.2 · Desktop log summary review
+
+Choose **Log summary…** in the main window and explicitly select a local log. ODIS opens a separate window containing only counts and SHA-256, never the path or log lines. **Export reviewed summary…** uses the protected no-overwrite flow and binds it to the displayed source digest; if the log changes after review, export is refused. A `.sha256` sidecar remains optional, and no background read or model request occurs.

@@ -592,6 +592,48 @@ class AssetsWindow(tk.Toplevel):
         self.selection_changed()
 
 
+class LogSummaryWindow(tk.Toplevel):
+    """Explicit review and digest-bound export of a content-free log summary."""
+
+    def __init__(self, parent, command, source, summary):
+        super().__init__(parent)
+        self.title('ODIS · Offline log summary')
+        self.minsize(520, 350)
+        self.command = command
+        self.source = source
+        self.summary_data = summary
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(0, weight=1)
+        self.details = ScrolledText(self, wrap='word', padx=12, pady=12,
+                                    relief='flat', bg='#152237', fg='#e3efff')
+        self.details.grid(row=0, column=0, sticky='nsew', padx=10, pady=(10, 0))
+        self.details.insert('1.0', json.dumps(summary, indent=2))
+        self.details.configure(state='disabled')
+        actions = ttk.Frame(self, padding=10)
+        actions.grid(row=1, column=0, sticky='ew')
+        self.checksum = tk.BooleanVar(self, False)
+        ttk.Checkbutton(actions, text='Write .sha256 sidecar',
+                        variable=self.checksum).pack(side='left')
+        self.status = ttk.Label(actions)
+        self.status.pack(side='left', padx=12)
+        self.export_button = ttk.Button(actions, text='Export reviewed summary…',
+                                        command=self.export)
+        self.export_button.pack(side='right')
+
+    def export(self):
+        path = filedialog.asksaveasfilename(parent=self, title='Choose a new file',
+                                            defaultextension='.json',
+                                            filetypes=[('JSON', '*.json')])
+        if not path:
+            return
+        extra = ['--checksum'] if self.checksum.get() else []
+        result = self.command(
+            'log-summary-export', self.source, '--output', path,
+            '--expect-sha256', self.summary_data['sha256'], *extra)
+        if result:
+            self.status.configure(text=result)
+
+
 class Review:
     def __init__(self, root, home):
         self.home = home
@@ -609,6 +651,7 @@ class Review:
         bar = ttk.Frame(panel)
         bar.grid(row=0, columnspan=2, sticky='ew', pady=(0, 12))
         for label, callback in [('Import file', self.pick), ('Preview PNG', self.image),
+                                ('Log summary…', self.log_summary),
                                 ('Verify export…', self.verify_export), ('Refresh', self.refresh),
                                 ('History', self.history), ('Assets', self.assets)]:
             ttk.Button(bar, text=label, command=callback).pack(side='left', padx=3)
@@ -685,6 +728,21 @@ class Review:
             result = self.command('verify-export', path)
             if result:
                 self.show(result)
+
+    def log_summary(self):
+        path = filedialog.askopenfilename(parent=self.output.winfo_toplevel(),
+                                          title='Choose a local log',
+                                          filetypes=[('Log files', '*.log *.txt'),
+                                                     ('All files', '*')])
+        if not path:
+            return None
+        result = self.command('log-summary', path)
+        if result is None:
+            return None
+        summary = json.loads(result)
+        self.show('Opened content-free log summary in a separate window.')
+        return LogSummaryWindow(
+            self.output.winfo_toplevel(), self.command, path, summary)
 
     def image(self):
         path = filedialog.askopenfilename(filetypes=[('PNG', '*.png')])

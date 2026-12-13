@@ -237,6 +237,44 @@ class Window(unittest.TestCase):
             self.assertIn('No recorded runs', view.output.get('1.0', 'end'))
             generate.assert_not_called()
 
+    def test_offline_log_summary_review_and_digest_bound_export(self):
+        import desktop
+        import json
+        root = desktop.tk.Tk()
+        self.addCleanup(root.destroy)
+        with tempfile.TemporaryDirectory() as tmp, patch('odis.generate') as generate:
+            folder = Path(tmp)
+            view = desktop.Review(root, folder / 'notebook')
+            source = folder / 'sensitive-server.log'
+            source.write_text('INFO startup for private-user\nERROR denied private-token\n',
+                              encoding='utf8')
+            with patch('desktop.filedialog.askopenfilename', return_value=str(source)):
+                window = view.log_summary()
+            root.update()
+            details = window.details.get('1.0', 'end')
+            summary = json.loads(details)
+            self.assertEqual(summary['lines'], 2)
+            self.assertEqual(summary['levels']['info'], 1)
+            self.assertEqual(summary['levels']['error'], 1)
+            self.assertNotIn('private-user', details)
+            self.assertNotIn('private-token', details)
+            self.assertNotIn(str(source), details)
+            target = folder / 'summary.json'
+            window.checksum.set(True)
+            with patch('desktop.filedialog.asksaveasfilename', return_value=str(target)):
+                window.export_button.invoke()
+            self.assertEqual(json.loads(target.read_text('utf8')), summary)
+            self.assertTrue(Path(str(target) + '.sha256').is_file())
+            source.write_text('WARNING changed after review\n', encoding='utf8')
+            changed = folder / 'changed.json'
+            with patch('desktop.filedialog.asksaveasfilename', return_value=str(changed)), \
+                    patch('desktop.messagebox.showerror') as error:
+                window.export_button.invoke()
+                error.assert_called_once()
+                self.assertIn('changed since review', error.call_args.args[1])
+            self.assertFalse(changed.exists())
+            generate.assert_not_called()
+
     def test_png_preview(self):
         import desktop
         from test_images import png

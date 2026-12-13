@@ -241,3 +241,7 @@ The CLI reads a regular local log of at most 64 MiB and returns only byte, line 
 ## 0.32.1 · Verifiable log summary export
 
 The CLI writes the content-free log summary to a new mode-0600 JSON file with an optional SHA-256 sidecar. Atomic no-overwrite publication contains only counts and the source digest, rolls back on sidecar conflicts, prints no path or log content and creates no notebook record.
+
+## 0.32.2 · Desktop log summary review
+
+The local interface opens a chosen log only after explicit user action and displays the same content-free summary in a separate window. Protected export is bound to the reviewed source SHA-256 and is rejected if the file changes, with optional checksum output and no paths, lines, model calls or background reads.

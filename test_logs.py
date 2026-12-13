@@ -125,6 +125,28 @@ class LogSummary(unittest.TestCase):
             self.assertIn('.json', output)
             self.assertFalse(home.exists())
 
+    def test_export_can_be_bound_to_reviewed_source_digest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            source = folder / 'source.log'
+            source.write_bytes(b'INFO reviewed\n')
+            digest = hashlib.sha256(source.read_bytes()).hexdigest()
+            target = folder / 'bound.json'
+            self.cli(folder / 'unused', 'log-summary-export', source,
+                     '--output', target, '--expect-sha256', digest)
+            self.assertTrue(target.is_file())
+            source.write_bytes(b'ERROR changed\n')
+            changed = folder / 'changed.json'
+            output = self.cli(folder / 'unused', 'log-summary-export', source,
+                              '--output', changed, '--expect-sha256', digest, code=1)
+            self.assertEqual(output, 'Log file changed since review\n')
+            self.assertFalse(changed.exists())
+            invalid = folder / 'invalid.json'
+            output = self.cli(folder / 'unused', 'log-summary-export', source,
+                              '--output', invalid, '--expect-sha256', 'ABC', code=1)
+            self.assertIn('lowercase hex', output)
+            self.assertFalse(invalid.exists())
+
     @unittest.skipUnless(hasattr(os, 'O_NOFOLLOW'), 'No no-follow file flag')
     def test_symlink_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -94,12 +94,18 @@ def _remove_own_link(staged, published):
         pass
 
 
-def export_summary(path, output, max_bytes=MAX_BYTES, checksum=False):
+def export_summary(path, output, max_bytes=MAX_BYTES, checksum=False,
+                   expected_sha256=None):
     """Publish a new protected content-free summary without replacing files."""
     output = Path(output)
     if output.suffix.lower() != '.json':
         raise ValueError('Choose a new .json file')
     summary = json.loads(summarize(path, max_bytes))
+    if expected_sha256 is not None:
+        if not re.fullmatch(r'[0-9a-f]{64}', expected_sha256):
+            raise ValueError('Expected log SHA-256 must be 64 lowercase hex characters')
+        if summary['sha256'] != expected_sha256:
+            raise ValueError('Log file changed since review')
     sidecar = Path(str(output) + '.sha256')
     try:
         with tempfile.TemporaryDirectory(dir=output.parent, prefix='.odis-') as folder:

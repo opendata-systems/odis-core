@@ -233,3 +233,7 @@ The local asset dashboard exports the complete minimal attention queue only when
 ## 0.31.0 · Read-only fleet attention API
 
 Authenticated loopback clients can read the same minimal attention queue with a strictly validated stale threshold. The endpoint returns only IDs and stale or never-seen states, remains read-only, uses the fixed 127.0.0.1 service and adds no schema changes, background work or model calls.
+
+## 0.32.0 · Bounded offline log summary
+
+The CLI reads a regular local log of at most 64 MiB and returns only byte, line and normalized severity counts plus SHA-256. It refuses symlinks where the platform provides no-follow open, never prints the path or content, creates no notebook, stores no log data, performs no network request and invokes no model.

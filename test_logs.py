@@ -1,0 +1,86 @@
+from contextlib import redirect_stderr, redirect_stdout
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+
+import odis
+
+
+class LogSummary(unittest.TestCase):
+    def cli(self, home, *args, code=0):
+        stream = io.StringIO()
+        with redirect_stdout(stream), redirect_stderr(stream):
+            self.assertEqual(odis.main(['--home', str(home), *map(str, args)]), code)
+        return stream.getvalue()
+
+    def test_summary_is_bounded_content_free_and_deterministic(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            home = folder / 'unused-notebook'
+            path = folder / 'sensitive-server.log'
+            content = (b'2026-01-01 INFO service started\n'
+                       b'2026-01-01 warning disk high\n'
+                       b'2026-01-01 ERROR login failed for private-user\n'
+                       b'FATAL database unavailable\n'
+                       b'debug retry scheduled\n'
+                       b'TRACE socket closed\n'
+                       b'no recognized level\n\n')
+            path.write_bytes(content)
+            result = json.loads(self.cli(home, 'log-summary', path))
+            self.assertEqual(result, {
+                'bytes': len(content),
+                'lines': 8,
+                'nonempty_lines': 7,
+                'levels': {
+                    'critical': 1, 'error': 1, 'warning': 1,
+                    'info': 1, 'debug': 2, 'unknown': 1,
+                },
+                'sha256': hashlib.sha256(content).hexdigest(),
+            })
+            serialized = json.dumps(result)
+            self.assertNotIn('private-user', serialized)
+            self.assertNotIn(str(path), serialized)
+            self.assertFalse(home.exists())
+
+    def test_binary_unknown_and_first_level_per_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            path = folder / 'binary.log'
+            path.write_bytes(b'INFO before ERROR\n\x00\xff payload\nerror_code is not a level')
+            result = json.loads(self.cli(folder / 'unused', 'log-summary', path))
+            self.assertEqual(result['lines'], 3)
+            self.assertEqual(result['levels']['info'], 1)
+            self.assertEqual(result['levels']['error'], 0)
+            self.assertEqual(result['levels']['unknown'], 2)
+
+    def test_limit_and_input_fail_without_disclosing_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            home = folder / 'unused'
+            path = folder / 'private-name.log'
+            path.write_bytes(b'ERROR too large\n')
+            output = self.cli(home, 'log-summary', path, '--max-bytes', 4, code=1)
+            self.assertIn('exceeds', output)
+            self.assertNotIn(str(path), output)
+            output = self.cli(home, 'log-summary', path, '--max-bytes', 0, code=1)
+            self.assertIn('limit', output)
+            self.assertNotIn(str(path), output)
+            output = self.cli(home, 'log-summary', folder / 'missing.log', code=1)
+            self.assertEqual(output, 'Cannot read log file\n')
+            self.assertFalse(home.exists())
+
+    @unittest.skipUnless(hasattr(os, 'O_NOFOLLOW'), 'No no-follow file flag')
+    def test_symlink_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            target = folder / 'target.log'
+            target.write_bytes(b'INFO hidden\n')
+            link = folder / 'link.log'
+            link.symlink_to(target)
+            output = self.cli(folder / 'unused', 'log-summary', link, code=1)
+            self.assertEqual(output, 'Cannot read log file\n')
+            self.assertNotIn(str(link), output)

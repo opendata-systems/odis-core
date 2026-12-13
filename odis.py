@@ -9,10 +9,10 @@ import sqlite3
 import sys
 
 from modules import (REGISTRY, documents, plans, history, coordinator, images, adapters, api,
-                     collector, monitor)
+                     collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.31.0'
+VERSION = '0.32.0'
 
 
 def connect(home):
@@ -130,6 +130,12 @@ def main(argv=None):
                            help='Send one heartbeat to the same-host API')
     agent.add_argument('credential', type=Path)
     agent.add_argument('--port', type=int, default=8765)
+    log_summary = sub.add_parser(
+        'log-summary', allow_abbrev=False,
+        help='Summarize a bounded local log without printing its content')
+    log_summary.add_argument('path', type=Path)
+    log_summary.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
+                             metavar='BYTES')
     sub.add_parser('asset-add', help='Register a local monitoring target').add_argument('name')
     sub.add_parser('heartbeat', help='Record a heartbeat for one asset').add_argument('id', type=int)
     heartbeat_history = sub.add_parser('asset-heartbeats', allow_abbrev=False,
@@ -278,6 +284,13 @@ def main(argv=None):
     if args.action == 'agent-heartbeat':
         try:
             print(collector.heartbeat(args.credential, args.port))
+            return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'log-summary':
+        try:
+            print(logs.summarize(args.path, args.max_bytes))
             return 0
         except ValueError as exc:
             print(exc, file=sys.stderr)

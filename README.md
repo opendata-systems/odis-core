@@ -541,3 +541,14 @@ curl -H "Authorization: Bearer $ODIS_API_TOKEN" \
 ```
 
 The endpoint returns only the explicit threshold plus ID-sorted `id` and `state` fields for stale and never-seen assets. It strictly rejects unknown, repeated, blank or out-of-range parameters and every write method. It uses the existing fixed loopback listener, changes no database rows and calls no model.
+
+## 0.32.0 · Bounded offline log summary
+
+Inspect high-level properties of an untrusted local log without sending or storing its lines:
+
+```sh
+python3 odis.py log-summary ./synthetic-server.log
+python3 odis.py log-summary ./synthetic-server.log --max-bytes 1048576
+```
+
+The JSON contains byte, total-line and non-empty-line counts; normalized `critical`, `error`, `warning`, `info`, `debug` and `unknown` counts; and SHA-256. The first standalone ASCII severity word on each non-empty line is used (`FATAL` maps to critical and `TRACE` to debug). Input is limited to 64 MiB, must be a regular file and, where supported, cannot be a symlink. The command prints neither paths nor log content, creates no notebook, uses no network or model, and is a coarse inventory—not an intrusion verdict. Start with synthetic or approved logs that do not contain unnecessary personal data.

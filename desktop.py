@@ -1142,14 +1142,16 @@ class WatchWindow(tk.Toplevel):
         exceeded = report.get('exceeded', [])
         counts = ', '.join(f'{k}={v}' for k, v in report[self.source.field].items() if v)
         self.alerts += bool(exceeded)
-        self.table.insert('', 0, tags=('alert',) if exceeded else (),
+        missing = report['event'] == 'missing'
+        self.table.insert('', 0, tags=('alert',) if exceeded or missing else (),
                           values=(time.strftime('%H:%M:%S', time.gmtime()), report['event'],
                                   report['lines'], counts or '—', ', '.join(exceeded) or '—',
-                                  report['backlog_bytes']))
+                                  '—' if missing else report['backlog_bytes']))
         rows = self.table.get_children()
         if len(rows) > 100:
             self.table.delete(rows[-1])
-        self.status.configure(text=f'Watching · Every 2 seconds · Polls over limit: {self.alerts}')
+        state = 'Waiting for file' if missing else 'Watching'
+        self.status.configure(text=f'{state} · Every 2 seconds · Polls over limit: {self.alerts}')
         self.timer = self.after(2000, self._poll)
 
     def stop(self):

@@ -142,6 +142,10 @@ def _fingerprint(metadata):
     return (metadata.st_dev, metadata.st_ino, metadata.st_size, modified_ns)
 
 
+class MissingLog(ValueError):
+    """The requested path does not currently exist."""
+
+
 def open_log(path):
     """Open a local source without blocking on a FIFO or following a final symlink."""
     flags = os.O_RDONLY | getattr(os, 'O_NONBLOCK', 0)
@@ -149,6 +153,8 @@ def open_log(path):
         flags |= os.O_NOFOLLOW
     try:
         return os.open(Path(path), flags)
+    except FileNotFoundError:
+        raise MissingLog('Cannot read log file') from None
     except OSError:
         raise ValueError('Cannot read log file') from None
 

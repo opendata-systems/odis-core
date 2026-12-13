@@ -417,3 +417,7 @@ Repeated --max options flag per-poll counter increases above explicit limits. Fi
 ## 0.54.0 · Desktop log watch
 
 The desktop watches a selected plain log only after explicit start, with optional per-poll limits. A worker handles each bounded read. The window keeps 100 rows in memory and cancels future polls on stop or close.
+
+## 0.54.1 · Delayed log rotation
+
+Both interfaces surface up to three consecutive missing polls during rotation. The same source can resume at its cursor. New files start at zero. Initial absence, persistent gaps and access errors fail explicitly.

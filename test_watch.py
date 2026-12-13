@@ -68,6 +68,51 @@ class LogWatch(unittest.TestCase):
         self.path.write_bytes(b'')
         self.assertEqual(source.poll()['event'], 'reset')
 
+    def test_delayed_replacement_and_same_file_resume(self):
+        source = watch.Watch(self.path)
+        source.poll()
+        self.append(b'ER')
+        source.poll()
+        old = self.path.with_suffix('.old')
+        self.path.rename(old)
+        for _ in range(3):
+            gap = source.poll({'error': 0})
+            self.assertEqual(gap['event'], 'missing')
+            self.assertIsNone(gap['backlog_bytes'])
+            self.assertEqual(gap['exceeded'], [])
+        old.rename(self.path)
+        self.append(b'ROR\nFAT')
+        report = source.poll()
+        self.assertEqual(report['event'], 'resumed')
+        self.assertEqual(report['levels']['error'], 1)
+        self.path.rename(old)
+        self.assertEqual(source.poll()['event'], 'missing')
+        self.path.write_bytes(b'AL\nERROR\n')
+        report = source.poll({'error': 0})
+        self.assertEqual(report['event'], 'replaced')
+        self.assertEqual(report['levels']['critical'], 0)
+        self.assertEqual(report['exceeded'], ['error'])
+
+    def test_rotation_grace_is_bounded_and_incomplete_run_fails(self):
+        source = watch.Watch(self.path)
+        source.poll()
+        self.path.unlink()
+        for _ in range(3):
+            self.assertEqual(source.poll()['event'], 'missing')
+        with self.assertRaises(logs.MissingLog):
+            source.poll()
+        self.path.touch()
+        with patch('modules.watch.time.sleep', side_effect=lambda _: self.path.unlink()):
+            output = self.cli('--polls', '2', code=1)
+        self.assertIn('unavailable at final poll', output)
+
+    def test_permission_error_is_not_a_rotation_gap(self):
+        source = watch.Watch(self.path)
+        source.poll()
+        with patch('modules.logs.os.open', side_effect=PermissionError('private')):
+            with self.assertRaisesRegex(ValueError, '^Cannot read log file$'):
+                source.poll()
+
     def test_bounded_backlog_and_line_length(self):
         self.append(b'ERROR\nINFO\n')
         source = watch.Watch(self.path, from_start=True)

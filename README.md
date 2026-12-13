@@ -921,7 +921,7 @@ python3 odis.py log-watch ./access.log --kind access --from-start --interval 5 -
 
 Follow one uncompressed regular file in the foreground. Choose `severity` (default), `access`, `auth` or `firewall`. Each JSON line reports counts for that poll only. The first poll is immediate, then polls are 2 seconds apart by default (1–3600). Stop with Ctrl+C or set a positive poll count including the first poll. No scheduler, notebook, model or network is involved.
 
-By default, existing data including a partial last line is skipped. Use `--from-start` to include it. Only newline-terminated lines count. Each poll reads up to 4 MiB of log data, with a 1 MiB line limit. `backlog_bytes` shows unread bytes at the sampled size. A new file identity (`replaced`), shrink or changed 64-byte tail at the cursor (`reset`) restarts at byte zero and drops pending fragments. Fast rotations or same-tail rewrites can escape detection. Missing or unreadable files stop the command. The cursor lives only in memory.
+By default, existing data including a partial last line is skipped. Use `--from-start` to include it. Only newline-terminated lines count. Each poll reads up to 4 MiB of log data, with a 1 MiB line limit. `backlog_bytes` shows unread bytes at the sampled size. A new file identity (`replaced`), shrink or changed 64-byte tail at the cursor (`reset`) restarts at byte zero and drops pending fragments. Fast rotations or same-tail rewrites can escape detection. A missing file at startup or a read error stops the command. During rotation, see the grace period below. The cursor lives only in memory.
 
 ## 0.53.0 · Flag counts above a limit
 
@@ -939,3 +939,9 @@ With `--stop-on-alert` the first alert exits 2. Otherwise a finite run exits 2 i
 Run `python3 desktop.py` and open **Watch log…**. Select a kind and optionally enter limits separated by spaces such as `critical=0 error=3`. Click **Choose file & start…** and select an uncompressed local file. Once the first row appears, new complete lines are counted every two seconds. A highlighted row identifies the counters over limit. The UTC time is the poll time.
 
 The window keeps the latest 100 polls in memory. **Stop** keeps the table visible. Starting again clears the table and starts at the current end. Stopping or closing cancels future polls and discards any in-flight result. The watch saves no rows and makes no model or network requests.
+
+## 0.54.1 · Delayed log rotation
+
+After a successful start, the CLI and desktop tolerate three consecutive polls with the file missing. These polls show `missing` and a null backlog, meaning no data was available. The desktop highlights the gap. A fourth absence stops monitoring. A finite run ending in a gap exits 1.
+
+If the same file returns with its cursor intact, `resumed` continues from that position. A replacement starts at byte zero. Events written only to the old file after rotation may be missed. Access errors still stop the watch immediately.

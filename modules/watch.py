@@ -8,6 +8,7 @@ from modules import logs
 
 BATCH_BYTES = 4 * 1024 * 1024
 ANCHOR_BYTES = 64
+MAX_MISSING_POLLS = 3
 
 
 def _anchor(stream, offset):
@@ -26,13 +27,24 @@ class Watch:
         self.pending = b''
         self.skip_partial = False
         self.from_start = from_start
+        self.missing = 0
 
     def poll(self, limits=None):
         try:
             with os.fdopen(logs.open_log(self.path), 'rb', buffering=0) as stream:
                 report = self._read(stream)
+        except logs.MissingLog:
+            if self.identity is None or self.missing >= MAX_MISSING_POLLS:
+                raise
+            self.missing += 1
+            report = {'event': 'missing', 'lines': 0, self.field: dict.fromkeys(self.labels, 0),
+                      'backlog_bytes': None}
         except OSError:
             raise ValueError('Cannot read log file') from None
+        else:
+            if self.missing and report['event'] == 'update':
+                report['event'] = 'resumed'
+            self.missing = 0
         if limits:
             counts = report[self.field]
             report['exceeded'] = [name for name, limit in limits.items()
@@ -110,9 +122,12 @@ def reports(path, kind, from_start, interval, polls, limits=None):
         raise ValueError('Use an interval of 1–3600 seconds and a positive poll count')
     source = Watch(path, kind, from_start)
     while True:
-        yield source.poll(limits)
+        report = source.poll(limits)
+        yield report
         if polls is not None:
             polls -= 1
             if not polls:
+                if report['event'] == 'missing':
+                    raise ValueError('Log file unavailable at final poll')
                 return
         time.sleep(interval)

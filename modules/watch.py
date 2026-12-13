@@ -350,6 +350,7 @@ def compare_sessions(baseline_path, current_path, require_checksums=False):
     result = {
         'format': COMPARISON_FORMAT,
         'kind': baseline['kind'],
+        'input_checksums_verified': require_checksums,
         'baseline_sha256': baseline_sha256,
         'current_sha256': current_sha256,
         'from_start_changed': baseline['from_start'] != current['from_start'],

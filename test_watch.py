@@ -214,6 +214,7 @@ class LogWatch(unittest.TestCase):
         self.assertEqual(code, 0, output.getvalue())
         report = json.loads(output.getvalue())
         self.assertEqual(report['format'], watch.COMPARISON_FORMAT)
+        self.assertFalse(report['input_checksums_verified'])
         self.assertEqual(report['kind'], 'severity')
         self.assertTrue(report['from_start_changed'])
         self.assertEqual(report['polls_delta'], 1)
@@ -227,7 +228,8 @@ class LogWatch(unittest.TestCase):
         self.assertFalse(self.home.exists())
         verified = json.loads(watch.compare_sessions(
             baseline_path, current_path, require_checksums=True))
-        self.assertEqual(verified, report)
+        self.assertTrue(verified['input_checksums_verified'])
+        self.assertEqual({**verified, 'input_checksums_verified': False}, report)
         current_sidecar = Path(str(current_path) + '.sha256')
         current_sidecar.write_text('0' * 64 + '\n', encoding='ascii')
         with self.assertRaisesRegex(ValueError, 'checksum does not match'):

@@ -1019,3 +1019,7 @@ Add `--require-checksums` to `watch-session-compare`, `watch-session-compare-che
 ## 0.58.2 · Choose input verification in the desktop
 
 Before **Compare sessions…** opens file selectors, the desktop asks whether both `.sha256` sidecars must be verified. The comparison window shows either **Input checksums verified** or **Input checksums not required**. A verified review repeats the same checks during export, in addition to binding the displayed file hashes, so later changes to either session or sidecar are refused.
+
+## 0.58.3 · Machine-readable verification status
+
+Every comparison now includes `input_checksums_verified`. It is `true` only when `--require-checksums` successfully verified both stable sidecars, and `false` for an ordinary comparison. Protected exports preserve the value without including selected paths, sidecar text or device metadata.

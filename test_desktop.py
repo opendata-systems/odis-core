@@ -44,6 +44,7 @@ class Window(unittest.TestCase):
             details = window.details.get('1.0', 'end')
             report = json.loads(details)
             self.assertEqual(report['kind'], 'severity')
+            self.assertTrue(report['input_checksums_verified'])
             self.assertEqual(report['lines_delta'], 1)
             self.assertEqual(report['levels_deltas']['error'], 1)
             self.assertNotIn(str(baseline_path), details)

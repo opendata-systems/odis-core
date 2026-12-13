@@ -473,3 +473,7 @@ All three comparison commands can explicitly require valid `.sha256` sidecars fo
 ## 0.58.2 · Desktop input verification choice
 
 Before selecting session files, the desktop explicitly asks whether both checksum sidecars are required. The read-only comparison window states the chosen verification status, and a verified review repeats sidecar verification during bound export so changed session or checksum files cannot be silently published.
+
+## 0.58.3 · Machine-readable input verification status
+
+Every watch-session comparison reports whether both input sidecars were successfully required and verified. The boolean is false for ordinary comparisons and true only after both stable checksum checks pass; protected exports preserve it without adding paths, sidecar contents or device metadata.

@@ -138,7 +138,9 @@ class Session:
             ('started', 'update', 'reset', 'replaced', 'resumed', 'missing'), 0)
         self.counts = dict.fromkeys(labels, 0)
         self.started_utc = _utc()
+        self.started_monotonic_ns = time.monotonic_ns()
         self.ended_utc = None
+        self.duration_ms = None
         self.ended = None
 
     def add(self, report):
@@ -153,6 +155,8 @@ class Session:
         if self.ended is None:
             self.ended = ended
             self.ended_utc = _utc()
+            self.duration_ms = max(
+                0, (time.monotonic_ns() - self.started_monotonic_ns) // 1_000_000)
         elif self.ended != ended:
             raise ValueError('Watch session already has a different completion reason')
 
@@ -164,6 +168,7 @@ class Session:
             'from_start': self.from_start,
             'started_utc': self.started_utc,
             'ended_utc': self.ended_utc,
+            'duration_ms': self.duration_ms,
             'ended': self.ended,
             'polls': self.polls,
             'lines': self.lines,

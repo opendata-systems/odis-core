@@ -967,3 +967,7 @@ Enable **Include existing** before **Choose file & start…** to process complet
 ## 0.56.0 · Session time bounds
 
 Watch-session exports include `started_utc` and `ended_utc` in `YYYY-MM-DDTHH:MM:SSZ` form. The start is captured when the watch is configured; completion is captured once at the final CLI result or explicit desktop Stop, so repeated exports of the same stopped desktop session retain identical bounds. No intermediate timestamps or device identity are stored. The CLI also rejects an existing destination or requested checksum sidecar before opening the source, while atomic no-overwrite publication remains authoritative if a file appears later.
+
+## 0.56.1 · Monotonic session duration
+
+The same report includes `duration_ms`, measured with the process monotonic clock and frozen at completion. It remains non-negative even if the system UTC clock moves backward, and repeated exports of a stopped desktop session retain the same value. The report does not expose the monotonic clock reading or any intermediate timestamps.

@@ -122,8 +122,10 @@ class LogWatch(unittest.TestCase):
         report = json.loads(output.read_text('utf8'))
         started = report.pop('started_utc')
         ended = report.pop('ended_utc')
+        duration = report.pop('duration_ms')
         self.assertRegex(started, r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$')
         self.assertGreaterEqual(ended, started)
+        self.assertGreaterEqual(duration, 0)
         self.assertEqual(report, {
             'kind': 'severity', 'from_start': True, 'ended': 'polls',
             'polls': 2, 'lines': 3, 'alert_polls': 2,
@@ -169,7 +171,9 @@ class LogWatch(unittest.TestCase):
 
     def test_session_time_bounds_are_frozen_at_completion(self):
         with patch('modules.watch._utc', side_effect=[
-                '2026-12-13T10:00:00Z', '2026-12-13T10:01:00Z']) as clock:
+                '2026-12-13T10:00:00Z', '2026-12-13T09:59:00Z']) as clock, \
+                patch('modules.watch.time.monotonic_ns', side_effect=[
+                    1_000_000_000, 61_234_567_890]) as monotonic:
             session = watch.Session('severity', False, {})
             session.add({'event': 'started', 'lines': 0,
                          'levels': dict.fromkeys(logs.KINDS['severity'][1], 0),
@@ -180,8 +184,10 @@ class LogWatch(unittest.TestCase):
             second = session.report()
         self.assertEqual(first, second)
         self.assertEqual(first['started_utc'], '2026-12-13T10:00:00Z')
-        self.assertEqual(first['ended_utc'], '2026-12-13T10:01:00Z')
+        self.assertEqual(first['ended_utc'], '2026-12-13T09:59:00Z')
+        self.assertEqual(first['duration_ms'], 60_234)
         self.assertEqual(clock.call_count, 2)
+        self.assertEqual(monotonic.call_count, 2)
 
     def test_permission_error_is_not_a_rotation_gap(self):
         source = watch.Watch(self.path)

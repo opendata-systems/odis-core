@@ -437,3 +437,7 @@ The watch window can explicitly include complete lines already present when Star
 ## 0.56.0 · Watch-session UTC bounds
 
 CLI and desktop session exports include second-resolution UTC start and completion times captured once in memory and frozen at explicit completion. CLI export destinations and requested sidecars are preflighted before the source is opened, while atomic publication still protects against races. No source path, log content, device identity or background clock history is retained.
+
+## 0.56.1 · Monotonic watch duration
+
+CLI and desktop session exports include a non-negative millisecond duration measured from a monotonic process clock and frozen with the completion reason. Wall-clock changes cannot make the duration negative or alter repeated exports; no intermediate samples, boot-relative value or device identity is published.

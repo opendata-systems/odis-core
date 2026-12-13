@@ -494,3 +494,13 @@ curl -H "Authorization: Bearer $ODIS_API_TOKEN" \
 ```
 
 The response contains only the explicit threshold and the asset, online, stale and never-seen counts. The endpoint strictly rejects unknown, repeated, blank or out-of-range query values and all writes. It uses the existing fixed loopback listener and does not change the database or call a model.
+
+## 0.29.0 · Machine-readable fleet check
+
+Use the aggregate state in an explicit local supervisor or CI check without parsing asset names:
+
+```sh
+python3 odis.py asset-check --stale-after 300
+```
+
+The command prints the same name-free JSON summary and exits `0` when every registered asset is online, `2` when at least one asset is stale or has never reported, and `1` for invalid input or a runtime error. An empty registry is successful. ODIS records only `ok` or `attention` in its audit trail; the check does not create a schedule, poll in the background, access the network, change asset or heartbeat rows, or call a model.

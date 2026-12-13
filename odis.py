@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor)
 from modules.adapters import generate
 
-VERSION = '0.28.0'
+VERSION = '0.29.0'
 
 
 def connect(home):
@@ -45,6 +45,8 @@ def run(db, args):
     if args.action == 'assets':
         return monitor.assets(db, args.stale_after)
     if args.action == 'asset-summary':
+        return monitor.asset_summary(db, args.stale_after)
+    if args.action == 'asset-check':
         return monitor.asset_summary(db, args.stale_after)
     if args.action == 'asset-export':
         return monitor.export_file(db, args.output, args.stale_after, args.checksum)
@@ -154,6 +156,10 @@ def main(argv=None):
     asset_summary = sub.add_parser('asset-summary', allow_abbrev=False,
                                    help='Count fleet heartbeat states without names')
     asset_summary.add_argument('--stale-after', type=int, default=300, metavar='SECONDS')
+    asset_check = sub.add_parser(
+        'asset-check', allow_abbrev=False,
+        help='Exit 2 when any asset is stale or has never reported')
+    asset_check.add_argument('--stale-after', type=int, default=300, metavar='SECONDS')
     asset_export = sub.add_parser('asset-export', allow_abbrev=False,
                                   help='Write a new secret-free asset-state JSON file')
     asset_export.add_argument('--output', type=Path, required=True)
@@ -323,11 +329,19 @@ def main(argv=None):
             db.commit()
             print(exc, file=sys.stderr)
             return 1
-        db.execute("INSERT INTO audit(action,result) VALUES (?, 'ok')", (args.action,))
+        exit_code = 0
+        audit_result = 'ok'
+        if args.action == 'asset-check':
+            summary = json.loads(output)
+            if summary['stale'] or summary['never']:
+                exit_code = 2
+                audit_result = 'attention'
+        db.execute('INSERT INTO audit(action,result) VALUES (?,?)',
+                   (args.action, audit_result))
         db.commit()
         if output is not None:
             print(output)
-        return 0
+        return exit_code
     finally:
         db.close()
 

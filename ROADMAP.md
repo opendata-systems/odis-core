@@ -213,3 +213,7 @@ The local asset dashboard exports the aggregate name-free summary only when its 
 ## 0.28.0 · Read-only fleet summary API
 
 Authenticated loopback clients can read the same name-free fleet heartbeat-state summary with a strictly validated stale threshold. The endpoint returns only aggregate counts, remains read-only, uses the fixed 127.0.0.1 service and adds no schema changes, background work or model calls.
+
+## 0.29.0 · Machine-readable fleet check
+
+The local CLI emits the same name-free fleet summary and exits with status 2 when any asset is stale or has never reported, 0 when all registered assets are online, and 1 for invalid input or runtime failure. This supports explicit supervisor and CI checks without creating a scheduler, background process, network request, schema change or model call.

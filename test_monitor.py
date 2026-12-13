@@ -65,6 +65,35 @@ class Monitor(unittest.TestCase):
         self.cli('asset-summary', '--stale-after', 0, code=1)
         self.cli('asset-summary', '--stale-after', 86401, code=1)
 
+    def test_asset_check_has_machine_readable_attention_exit(self):
+        self.cli('asset-add', 'sensitive-online-name')
+        self.cli('heartbeat', 1)
+        healthy = json.loads(self.cli('asset-check', '--stale-after', 60))
+        self.assertEqual(healthy, {
+            'stale_after': 60, 'asset_count': 1,
+            'online': 1, 'stale': 0, 'never': 0,
+        })
+        self.cli('asset-add', 'sensitive-never-name')
+        with closing(sqlite3.connect(self.home / 'memory.sqlite3')) as db:
+            before = tuple(db.execute(
+                'SELECT COUNT(*) FROM assets UNION ALL SELECT COUNT(*) FROM heartbeats'))
+        attention = json.loads(self.cli('asset-check', '--stale-after', 60, code=2))
+        self.assertEqual(attention, {
+            'stale_after': 60, 'asset_count': 2,
+            'online': 1, 'stale': 0, 'never': 1,
+        })
+        serialized = json.dumps(attention)
+        self.assertNotIn('sensitive-', serialized)
+        self.assertNotIn('token', serialized)
+        with closing(sqlite3.connect(self.home / 'memory.sqlite3')) as db:
+            after = tuple(db.execute(
+                'SELECT COUNT(*) FROM assets UNION ALL SELECT COUNT(*) FROM heartbeats'))
+            audit = db.execute(
+                'SELECT action,result FROM audit ORDER BY rowid DESC LIMIT 1').fetchone()
+        self.assertEqual(after, before)
+        self.assertEqual(audit, ('asset-check', 'attention'))
+        self.cli('asset-check', '--stale-after', 0, code=1)
+
     def test_heartbeat_history_is_stable_and_metadata_only(self):
         self.cli('asset-add', 'server-1')
         self.cli('asset-add', 'server-2')

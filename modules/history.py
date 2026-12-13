@@ -20,10 +20,11 @@ def initialize(db):
         db.execute("ALTER TABLE runs ADD COLUMN adapter TEXT NOT NULL DEFAULT 'ollama'")
 
 
-def record_vision(db, model, response=None):
+def record_vision(db, model, response=None, adapter='ollama'):
     """Record no image or prompt metadata. Plan ID zero is private storage detail."""
-    return db.execute('''INSERT INTO runs(plan_id,model,response,kind)
-                         VALUES (0,?,?,\'vision\')''', (model, response)).lastrowid
+    return db.execute('''INSERT INTO runs(plan_id,model,response,kind,adapter)
+                         VALUES (0,?,?,\'vision\',?)''',
+                      (model, response, adapter)).lastrowid
 
 
 def _slots(ids):

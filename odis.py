@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.50.2'
+VERSION = '0.51.0'
 
 
 def connect(home):
@@ -437,6 +437,7 @@ def main(argv=None):
     vision.add_argument('path', type=Path)
     vision.add_argument('question')
     vision.add_argument('--model', required=True)
+    vision.add_argument('--adapter', choices=adapters.NAMES, default='ollama')
     vision.add_argument('--allow-local', action='store_true')
     vision.add_argument('--approve')
     vision.add_argument('--record', action='store_true',
@@ -833,16 +834,20 @@ def main(argv=None):
             if args.action == 'image-preview':
                 result = snapshot.describe()
             else:
-                result = snapshot.review(args.model, args.question)
+                if not adapters.supports(args.adapter, 'vision'):
+                    raise ValueError('Selected adapter does not support vision')
+                result = snapshot.review(args.model, args.question, args.adapter)
                 if args.allow_local or args.approve is not None:
                     if not args.allow_local or args.approve != result['request_sha256']:
                         raise PermissionError('Use --allow-local and --approve with request_sha256')
-                    answer = generate('ollama', args.model, args.question, image=snapshot.data)
+                    answer = generate(
+                        args.adapter, args.model, args.question, image=snapshot.data)
                     result = {'response': answer}
                     if args.record:
                         with closing(connect(args.home)) as db, db:
                             result['run'] = history.record_vision(
-                                db, args.model, answer if args.save_response else None)
+                                db, args.model, answer if args.save_response else None,
+                                args.adapter)
             print(json.dumps(result, indent=2))
             return 0
         except (ValueError, OSError, sqlite3.Error, http.client.HTTPException) as exc:

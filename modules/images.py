@@ -17,11 +17,15 @@ class Snapshot:
     height: int
     data: bytes
 
-    def review(self, model, question):
+    def review(self, model, question, adapter='ollama'):
         check_model(model)
         if not question.strip() or len(question.encode()) > 32768:
             raise ValueError('Specify a nonempty question up to 32 KiB')
         request = dict(image=self.describe(), model=model, prompt=question)
+        # Preserve every existing Ollama approval digest while binding newly
+        # supported transports into their own reviewed request.
+        if adapter != 'ollama':
+            request['adapter'] = adapter
         encoded = json.dumps(request, sort_keys=True, separators=(',', ':')).encode()
         return dict(request, request_sha256=hashlib.sha256(encoded).hexdigest())
 

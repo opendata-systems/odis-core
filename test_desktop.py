@@ -664,17 +664,15 @@ class Window(unittest.TestCase):
             view.adapter.set('openai-local')
             view.adapter.event_generate('<<ComboboxSelected>>')
             root.update()
-            self.assertTrue(view.vision.instate(['disabled']))
-            view.adapter.set('ollama')
-            view.adapter.event_generate('<<ComboboxSelected>>')
-            root.update()
             self.assertTrue(view.vision.instate(['!disabled']))
             with patch('desktop.messagebox.showerror') as error:
                 view.vision.invoke()
                 error.assert_called_once()
             view.model.insert(0, 'demo')
             question = 'Какой цвет?'
-            expected = json.loads(view.command('vision', str(sample), question, '--model', 'demo'))
+            expected = json.loads(view.command(
+                'vision', str(sample), question, '--model', 'demo',
+                '--adapter', 'openai-local'))
             sample.write_bytes(png(rows=b'\0\0\0\0'))
             with patch('desktop.simpledialog.askstring', return_value=question):
                 view.vision.invoke()

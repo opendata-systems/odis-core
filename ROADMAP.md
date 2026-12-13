@@ -389,3 +389,7 @@ The CLI can send one fixed synthetic text prompt to either registered adapter on
 ## 0.50.2 · Capability-gated synthetic vision check
 
 The same consent-gated adapter check can select vision. The registry rejects text-only adapters before connecting, while a vision-capable adapter receives one deterministic metadata-free red PNG and fixed question. The image, model and reply are never printed or stored, the notebook remains unopened and the fixed failure path exposes no exception details.
+
+## 0.51.0 · OpenAI-compatible local vision
+
+The fixed-loopback `openai-local` adapter can send the reviewed metadata-free PNG through a Chat Completions `image_url` data URI. The selected adapter is bound into every new non-Ollama vision digest and recorded only as run metadata after explicit successful consent; legacy Ollama digests remain compatible, the desktop remains review-only, and no discovery, retry or remote fallback is added.

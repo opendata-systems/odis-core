@@ -12,7 +12,7 @@ SPECS = {
     },
     'openai-local': {
         'text': True,
-        'vision': False,
+        'vision': True,
         'transport': 'openai-chat-completions',
         'host': '127.0.0.1',
         'port': 8080,
@@ -44,6 +44,4 @@ def generate(adapter, model, prompt, *, image=None):
     check(adapter, model)
     if adapter == 'ollama':
         return ollama.generate(model, prompt, image=image)
-    if image is not None and not supports(adapter, 'vision'):
-        raise ValueError('The openai-local adapter supports text only')
-    return openai_local.generate(model, prompt)
+    return openai_local.generate(model, prompt, image=image)

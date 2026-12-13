@@ -116,14 +116,16 @@ The size and SHA-256 describe the rebuilt PNG after metadata removal and recompr
 
 ## 0.8.0 · One image and a question
 
-Check the original and the thumbnail first. Choose an installed vision model on a verified offline Ollama server. A loopback address does not guarantee local processing. ODIS rejects model names ending in `:cloud` or `-cloud`, but cannot check server configuration or aliases.
+Check the original and the thumbnail first. Choose an installed vision model on a verified offline Ollama or OpenAI-compatible server. A loopback address does not guarantee local processing. ODIS rejects model names ending in `:cloud` or `-cloud`, but cannot check server configuration or aliases.
 
 ```sh
 python3 odis.py vision sample.png "What colors appear?" --model MODEL
 python3 odis.py vision sample.png "What colors appear?" --model MODEL --allow-local --approve DIGEST
+python3 odis.py vision sample.png "What colors appear?" --model MODEL --adapter openai-local
+python3 odis.py vision sample.png "What colors appear?" --model MODEL --adapter openai-local --allow-local --approve DIGEST
 ```
 
-The first command works offline. Check the model, prompt and image fingerprint. Replace DIGEST with **request_sha256** from that preview. It covers the entire request, differs from the image hash and is reusable only for an equivalent request. The second command rebuilds the snapshot and checks it before sending the question and one base64 PNG to the local [generate API](https://docs.ollama.com/api/generate). The reply is JSON. By default these commands bypass the notebook, including audit and history. Shell history, terminal output and model service logs may persist.
+The preview commands work offline. Check the adapter, model, prompt and image fingerprint. Replace DIGEST with **request_sha256** from the matching preview. It covers the entire request, differs from the image hash and is reusable only for an equivalent request. The approved command rebuilds the snapshot and checks it before sending the question and one base64 PNG to either the local [Ollama generate API](https://docs.ollama.com/api/generate) or the fixed OpenAI-compatible Chat Completions endpoint. The reply is JSON. By default these commands bypass the notebook, including audit and history. Shell history, terminal output and model service logs may persist.
 
 For an optional synthetic red-square smoke test, use `ODIS_TEST_LOCAL_VISION_MODEL=MODEL python3 -m unittest -v test_transport.LiveOllama.test_installed_vision_model`. It checks for a nonempty reply, not model accuracy.
 
@@ -841,7 +843,7 @@ Inspect the fixed adapter inventory without opening the notebook or contacting e
 python3 odis.py adapter-list
 ```
 
-The JSON lists each adapter's text and vision capability and its fixed loopback transport, host, port and path. It contains no installed model names and performs no discovery request. Ollama remains text-and-vision on `127.0.0.1:11434`; `openai-local` remains text-only on `127.0.0.1:8080`. Dispatch checks and the desktop use the same registry, so **Review PNG question…** is disabled while a text-only adapter is selected and becomes available again when a vision-capable adapter is selected. Existing plans, approval digests, databases and endpoints are unchanged.
+The JSON lists each adapter's text and vision capability and its fixed loopback transport, host, port and path. It contains no installed model names and performs no discovery request. Ollama remains text-and-vision on `127.0.0.1:11434`; version 0.51.0 also enables vision for `openai-local` on `127.0.0.1:8080`. Dispatch checks and the desktop use the same registry, so **Review PNG question…** is enabled only for an adapter that declares vision support. Existing plans, databases and endpoints are unchanged.
 
 ## 0.50.1 · Consent-gated local adapter smoke check
 
@@ -863,7 +865,13 @@ python3 odis.py adapter-check --adapter ollama --model VISION_MODEL \
   --modality vision --allow-local
 ```
 
-The shared registry rejects a text-only adapter such as `openai-local` before connecting. A vision-capable adapter receives exactly one deterministic metadata-free 64×64 red PNG and the fixed question `Name the dominant color.` The notebook is not opened, and the image, model name and reply are neither printed nor stored. Success returns only the adapter name and `vision: passed`; failure uses the same fixed detail-free message. The result verifies transport and a nonempty completed reply, not visual accuracy or backend locality.
+The shared registry rejects an adapter without vision support before connecting. A vision-capable adapter receives exactly one deterministic metadata-free 64×64 red PNG and the fixed question `Name the dominant color.` The notebook is not opened, and the image, model name and reply are neither printed nor stored. Success returns only the adapter name and `vision: passed`; failure uses the same fixed detail-free message. The result verifies transport and a nonempty completed reply, not visual accuracy or backend locality.
+
+## 0.51.0 · OpenAI-compatible local vision
+
+`openai-local` can send the reviewed metadata-free PNG to the fixed `127.0.0.1:8080/v1/chat/completions` endpoint as an `image_url` data URI. Select it explicitly with `--adapter openai-local`; there is no discovery, retry or remote fallback. The local server may still forward data elsewhere, so verify its configuration and model before consent.
+
+The adapter is included in every new non-Ollama `request_sha256`, so an Ollama approval cannot authorize the OpenAI-compatible transport. Existing default Ollama previews keep their earlier digest format. With `--record`, only the selected adapter, model and run time are added to history unless plaintext response storage is separately requested. The desktop remains review-only and now binds its selected adapter into the displayed request.
 
 ## 0.34.1 · Verifiable log comparison export
 

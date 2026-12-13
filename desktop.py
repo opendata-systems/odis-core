@@ -1194,7 +1194,7 @@ class Review:
                                               parent=self.output.winfo_toplevel())
             if question is None:
                 return
-            details = snapshot.review(model, question)
+            details = snapshot.review(model, question, self.adapter.get())
         except ValueError as exc:
             messagebox.showerror('ODIS', str(exc))
             return

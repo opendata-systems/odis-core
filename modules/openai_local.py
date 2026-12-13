@@ -1,17 +1,25 @@
-"""Fixed-loopback adapter for local OpenAI-compatible text servers."""
+"""Fixed-loopback adapter for local OpenAI-compatible model servers."""
+import base64
 import http.client
 import json
 
 from modules.ollama import check_model
 
 
-def generate(model, prompt):
+def generate(model, prompt, *, image=None):
     check_model(model)
     conn = http.client.HTTPConnection('127.0.0.1', 8080, timeout=90)
     try:
+        content = prompt
+        if image is not None:
+            encoded = base64.b64encode(image).decode('ascii')
+            content = [
+                {'type': 'text', 'text': prompt},
+                {'type': 'image_url', 'image_url': {
+                    'url': f'data:image/png;base64,{encoded}'}}]
         request = {
             'model': model,
-            'messages': [{'role': 'user', 'content': prompt}],
+            'messages': [{'role': 'user', 'content': content}],
             'stream': False,
         }
         conn.request('POST', '/v1/chat/completions', json.dumps(request),

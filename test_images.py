@@ -103,6 +103,25 @@ class Vision(unittest.TestCase):
         self.assertEqual(self.invoke(*self.flags), {'response': 'answer\n\x1b[31m'})
         self.generate.assert_called_once_with('ollama', 'demo', 'Цвет?', image=png())
 
+    def test_openai_adapter_is_bound_to_digest_and_dispatch(self):
+        snapshot = images.load(self.file)
+        ollama = snapshot.review('demo', 'Цвет?')
+        openai = snapshot.review('demo', 'Цвет?', 'openai-local')
+        self.assertNotIn('adapter', ollama)
+        legacy = {key: ollama[key] for key in ('image', 'model', 'prompt')}
+        encoded = json.dumps(
+            legacy, sort_keys=True, separators=(',', ':')).encode()
+        self.assertEqual(
+            ollama['request_sha256'], hashlib.sha256(encoded).hexdigest())
+        self.assertEqual(openai['adapter'], 'openai-local')
+        self.assertNotEqual(openai['request_sha256'], ollama['request_sha256'])
+        result = self.invoke(
+            '--adapter', 'openai-local', '--allow-local', '--approve',
+            openai['request_sha256'])
+        self.assertEqual(result, {'response': 'answer\n\x1b[31m'})
+        self.generate.assert_called_once_with(
+            'openai-local', 'demo', 'Цвет?', image=png())
+
     def test_binding(self):
         self.invoke('--allow-local', code=1)
         self.invoke('--approve', self.digest, code=1)
@@ -139,6 +158,7 @@ class Vision(unittest.TestCase):
             self.assertEqual(odis.main(['--home', str(self.home), 'history']), 0)
         rows = json.loads(metadata.getvalue())
         self.assertEqual(rows[0]['kind'], 'vision')
+        self.assertEqual(rows[0]['adapter'], 'ollama')
         self.assertIsNone(rows[0]['plan_id'])
         self.assertNotIn('response', rows[0])
         encoded = json.dumps(rows, ensure_ascii=False)
@@ -157,6 +177,22 @@ class Vision(unittest.TestCase):
             self.assertEqual(odis.main(['--home', str(self.home), 'export', '2',
                                         '--include-response', '--output', str(saved)]), 0)
         self.assertEqual(json.loads(saved.read_text('utf8'))[0]['response'], 'answer\n\x1b[31m')
+
+    def test_openai_history_records_only_selected_adapter_metadata(self):
+        review = images.load(self.file).review('demo', 'Цвет?', 'openai-local')
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(out):
+            result = odis.main([
+                '--home', str(self.home), 'vision', str(self.file), 'Цвет?',
+                '--model', 'demo', '--adapter', 'openai-local', '--allow-local',
+                '--approve', review['request_sha256'], '--record'])
+        self.assertEqual(result, 0, out.getvalue())
+        metadata = io.StringIO()
+        with redirect_stdout(metadata):
+            self.assertEqual(odis.main(['--home', str(self.home), 'history']), 0)
+        row = json.loads(metadata.getvalue())[0]
+        self.assertEqual(row['adapter'], 'openai-local')
+        self.assertNotIn('response', row)
 
     def test_history_flags_require_success_and_explicit_consent(self):
         self.invoke(*self.flags, '--save-response', code=1)

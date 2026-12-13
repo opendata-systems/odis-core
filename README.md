@@ -655,6 +655,18 @@ python3 odis.py verify-export ./access-comparison.json
 
 The report contains only both source hashes, `changed`, signed byte and line deltas, and signed deltas for `1xx`–`5xx` plus unknown lines. The export uses mode `0600` on POSIX, atomic no-overwrite publication and optional sidecar rollback. `--expect-baseline-sha256` and `--expect-current-sha256` bind it to both reviewed sources. Client addresses, identities, methods, URLs, user agents, paths and request content are never returned or stored; deltas remain review signals rather than incident conclusions.
 
+## 0.41.1 · Machine-readable HTTP access regression check
+
+Apply explicit allowances to the increase from an approved baseline:
+
+```sh
+python3 odis.py access-log-compare-check ./baseline-access.log ./current-access.log
+python3 odis.py access-log-compare-check ./baseline-access.log ./current-access.log \
+  --max-5xx-increase 2 --max-4xx-increase 100
+```
+
+The default permits no increase in `5xx` and does not limit the `4xx` increase. The command prints the content-free comparison and exits `2` when a configured increase is exceeded, `0` when it passes, and `1` for invalid input or a runtime error. Limits must be non-negative. Existing baseline errors do not trigger attention by themselves; the result remains an operational review signal, not proof of an incident.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

@@ -331,6 +331,46 @@ class LogSummary(unittest.TestCase):
             self.assertFalse(changed.exists())
             self.assertFalse(home.exists())
 
+    def test_access_log_compare_check_uses_explicit_increase_limits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            home = folder / 'unused'
+            baseline = folder / 'baseline.log'
+            current = folder / 'current.log'
+            baseline.write_bytes(
+                b'host - - [date] "GET /known HTTP/1.1" 500 1\n'
+                b'host - - [date] "GET /old HTTP/1.1" 404 1\n')
+            current.write_bytes(
+                b'host - private-user [date] "GET /known HTTP/1.1" 500 1\n'
+                b'host - - [date] "GET /new HTTP/1.1" 404 1\n')
+            result = json.loads(self.cli(
+                home, 'access-log-compare-check', baseline, current))
+            self.assertEqual(result['status_deltas']['5xx'], 0)
+            self.assertEqual(result['status_deltas']['4xx'], 0)
+            current.write_bytes(
+                b'host - - [date] "GET /one HTTP/1.1" 500 1\n'
+                b'host - private-user [date] "GET /two HTTP/1.1" 503 1\n')
+            output = self.cli(
+                home, 'access-log-compare-check', baseline, current, code=2)
+            self.assertNotIn('private-user', output)
+            self.assertNotIn('/two', output)
+            allowed = json.loads(self.cli(
+                home, 'access-log-compare-check', baseline, current,
+                '--max-5xx-increase', 1))
+            self.assertEqual(allowed['status_deltas']['5xx'], 1)
+            current.write_bytes(
+                b'host - - [date] "GET /one HTTP/1.1" 404 1\n'
+                b'host - - [date] "GET /two HTTP/1.1" 404 1\n')
+            self.cli(home, 'access-log-compare-check', baseline, current,
+                     '--max-4xx-increase', 0, code=2)
+            output = self.cli(
+                home, 'access-log-compare-check', baseline, current,
+                '--max-5xx-increase', -1, code=1)
+            self.assertEqual(
+                output,
+                'HTTP status increase limits must be non-negative\n')
+            self.assertFalse(home.exists())
+
     def test_limit_and_input_fail_without_disclosing_path(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

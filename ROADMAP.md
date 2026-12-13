@@ -301,3 +301,7 @@ The offline CLI emits the same content-free HTTP access summary and exits with s
 ## 0.41.0 · Verifiable HTTP access comparison
 
 The offline CLI compares an approved baseline and current HTTP access log using only source hashes, metadata deltas and signed response-class deltas. A protected mode-0600 no-overwrite export can bind both reviewed digests and add a verifiable sidecar; no address, identity, request, URL, path, notebook data, network request or model call is emitted.
+
+## 0.41.1 · Machine-readable HTTP access regression check
+
+The comparison CLI exits with status 2 when the `5xx` increase exceeds an explicit non-negative allowance or, when selected, the `4xx` increase exceeds its separate allowance. Status 0 means configured increases pass and 1 means invalid input or runtime failure; known baseline errors alone do not trigger attention and no request data, incident verdict, scheduler or notebook is created.

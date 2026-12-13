@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.41.0'
+VERSION = '0.41.1'
 
 
 def connect(home):
@@ -166,6 +166,17 @@ def main(argv=None):
     access_log_compare.add_argument('current', type=Path)
     access_log_compare.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
                                     metavar='BYTES')
+    access_log_compare_check = sub.add_parser(
+        'access-log-compare-check', allow_abbrev=False,
+        help='Exit 2 when HTTP error-class counts exceed baseline limits')
+    access_log_compare_check.add_argument('baseline', type=Path)
+    access_log_compare_check.add_argument('current', type=Path)
+    access_log_compare_check.add_argument(
+        '--max-bytes', type=int, default=logs.MAX_BYTES, metavar='BYTES')
+    access_log_compare_check.add_argument(
+        '--max-5xx-increase', type=int, default=0, metavar='COUNT')
+    access_log_compare_check.add_argument(
+        '--max-4xx-increase', type=int, metavar='COUNT')
     access_log_compare_export = sub.add_parser(
         'access-log-compare-export', allow_abbrev=False,
         help='Write a protected content-free HTTP access comparison JSON')
@@ -411,6 +422,26 @@ def main(argv=None):
             print(logs.compare_access(
                 args.baseline, args.current, args.max_bytes))
             return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'access-log-compare-check':
+        try:
+            if (args.max_5xx_increase < 0 or
+                    (args.max_4xx_increase is not None and
+                     args.max_4xx_increase < 0)):
+                raise ValueError(
+                    'HTTP status increase limits must be non-negative')
+            output = logs.compare_access(
+                args.baseline, args.current, args.max_bytes)
+            print(output)
+            deltas = json.loads(output)['status_deltas']
+            attention = deltas['5xx'] > args.max_5xx_increase
+            if args.max_4xx_increase is not None:
+                attention = (
+                    attention or
+                    deltas['4xx'] > args.max_4xx_increase)
+            return 2 if attention else 0
         except ValueError as exc:
             print(exc, file=sys.stderr)
             return 1

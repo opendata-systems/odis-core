@@ -1,5 +1,5 @@
 # ODIS Core
-**OpenData Intelligence System** · 0.15.0 · [Русский](README.ru.md)
+**OpenData Intelligence System** · 0.15.1 · [Русский](README.ru.md)
 
 A small local notebook for exploring how much context an AI assistant needs. Choose a note, inspect it offline, then decide whether a local model may read it.
 
@@ -268,3 +268,14 @@ python3 odis.py assets --stale-after 300
 The JSON list reports `never` before the first heartbeat, `online` while the latest timestamp is within the selected threshold and `stale` afterwards. The threshold must be 1–86400 seconds. Asset names are unique, limited to 128 characters and may not contain control characters. The audit log records command outcomes without names.
 
 This version provides the local state model for the first monitoring scenario. It does not install agents, accept heartbeats over the network, poll servers, send alerts or prove that a machine is healthy. Heartbeats are currently entered through the local CLI and should use synthetic targets during evaluation.
+
+## 0.15.1 · Read-only asset API
+
+The authenticated API exposes the same derived state for a future local dashboard.
+
+```sh
+curl -H "Authorization: Bearer $ODIS_API_TOKEN" \
+  "http://127.0.0.1:8765/v1/assets?stale_after=300"
+```
+
+The response contains the validated threshold and asset rows with ID, name, last heartbeat time and state. `/v1/status` now includes the asset count. The API still rejects all writes, including heartbeat submission. A network agent endpoint requires a separate credential, replay-protection and enrollment design.

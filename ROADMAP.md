@@ -109,3 +109,7 @@ Authenticated clients can page through run metadata with the same 1–50 limit, 
 ## 0.15.0 · Asset heartbeat state
 
 The local database can register named monitoring targets and timestamp heartbeats. A deterministic CLI view classifies each asset as never seen, online or stale using an explicit 1–86400 second threshold. Monitoring works without a model. No network collector or agent protocol is implied yet.
+
+## 0.15.1 · Read-only asset API
+
+Authenticated loopback clients can read the same asset state with a validated stale threshold. Status includes the asset count. The API still rejects heartbeat writes, leaving state changes in the local CLI until an agent authentication protocol is designed.

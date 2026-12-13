@@ -7,7 +7,7 @@ from pathlib import Path
 import sqlite3
 from urllib.parse import parse_qs, urlsplit
 
-from modules import history
+from modules import history, monitor
 
 
 def validate_token(token):
@@ -29,7 +29,7 @@ def _status(database, version):
     with closing(sqlite3.connect(uri, uri=True)) as db:
         counts = {
             name: db.execute(f'SELECT COUNT(*) FROM {name}').fetchone()[0]
-            for name in ('notes', 'plans', 'runs')
+            for name in ('notes', 'plans', 'runs', 'assets')
         }
         latest = db.execute('SELECT MAX(created_utc) FROM runs').fetchone()[0]
     return {'service': 'odis', 'version': version, 'counts': counts,
@@ -53,6 +53,20 @@ def _history(database, query):
     with closing(sqlite3.connect(uri, uri=True)) as db:
         runs = json.loads(history.records(db, before=before, limit=limit, kind=kind))
     return {'runs': runs, 'next_before': runs[-1]['id'] if runs else None}
+
+
+def _assets(database, query):
+    values = parse_qs(query, keep_blank_values=True)
+    if set(values) - {'stale_after'} or any(len(items) != 1 for items in values.values()):
+        raise ValueError('Invalid assets query')
+    try:
+        stale_after = int(values.get('stale_after', ['300'])[0])
+    except (TypeError, ValueError):
+        raise ValueError('Invalid assets query') from None
+    uri = database.resolve().as_uri() + '?mode=ro'
+    with closing(sqlite3.connect(uri, uri=True)) as db:
+        assets = json.loads(monitor.assets(db, stale_after))
+    return {'assets': assets, 'stale_after': stale_after}
 
 
 def make_server(database, port, token, version):
@@ -92,15 +106,19 @@ def make_server(database, port, token, version):
             if path == '/health':
                 self.reply(200, {'status': 'ok', 'version': version})
                 return
-            if path not in ('/v1/status', '/v1/history'):
+            if path not in ('/v1/status', '/v1/history', '/v1/assets'):
                 self.reply(404, {'error': 'not_found'})
                 return
             if not self.authorized():
                 self.reply(401, {'error': 'unauthorized'}, authenticate=True)
                 return
             try:
-                body = (_status(database, version) if path == '/v1/status'
-                        else _history(database, request.query))
+                if path == '/v1/status':
+                    body = _status(database, version)
+                elif path == '/v1/history':
+                    body = _history(database, request.query)
+                else:
+                    body = _assets(database, request.query)
                 self.reply(200, body)
             except ValueError:
                 self.reply(400, {'error': 'invalid_query'})

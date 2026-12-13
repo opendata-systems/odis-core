@@ -57,7 +57,7 @@ class LocalAPI(unittest.TestCase):
             self.assertEqual(headers['WWW-Authenticate'], 'Bearer')
         status, _, body = self.request('/v1/status', self.token)
         self.assertEqual(status, 200)
-        self.assertEqual(body['counts'], {'notes': 1, 'plans': 0, 'runs': 0})
+        self.assertEqual(body['counts'], {'notes': 1, 'plans': 0, 'runs': 0, 'assets': 0})
         self.assertIsNone(body['latest_run_utc'])
         self.assertNotIn('private', json.dumps(body))
 
@@ -94,6 +94,27 @@ class LocalAPI(unittest.TestCase):
                 self.assertEqual((status, body), (400, {'error': 'invalid_query'}))
         self.assertEqual(self.request('/v1/history?limit=1')[0], 401)
 
+    def test_asset_state_is_authenticated_and_read_only(self):
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(odis.main(['--home', str(self.home), 'asset-add', 'server-1']), 0)
+            self.assertEqual(odis.main(['--home', str(self.home), 'heartbeat', '1']), 0)
+        with closing(sqlite3.connect(self.home / 'memory.sqlite3')) as db, db:
+            db.execute("UPDATE heartbeats SET received_utc='2000-01-01 00:00:00'")
+        self.assertEqual(self.request('/v1/assets')[0], 401)
+        status, _, body = self.request('/v1/assets?stale_after=1', self.token)
+        self.assertEqual(status, 200)
+        self.assertEqual(body['stale_after'], 1)
+        self.assertEqual(body['assets'][0]['state'], 'stale')
+        self.assertEqual(body['assets'][0]['name'], 'server-1')
+        self.assertEqual(self.request('/v1/assets', self.token, 'POST')[0], 405)
+
+    def test_asset_query_is_strict(self):
+        for query in ('stale_after=0', 'stale_after=86401', 'stale_after=x',
+                      'stale_after=', 'stale_after=1&stale_after=2', 'unknown=1'):
+            with self.subTest(query=query):
+                status, _, body = self.request('/v1/assets?' + query, self.token)
+                self.assertEqual((status, body), (400, {'error': 'invalid_query'}))
+
 
 class ServeCommand(unittest.TestCase):
     def test_token_required_before_creating_notebook(self):
@@ -111,5 +132,5 @@ class ServeCommand(unittest.TestCase):
             token = 't' * 32
             with patch.dict(os.environ, {'ODIS_API_TOKEN': token}, clear=True):
                 self.assertEqual(odis.main(['--home', str(home), 'serve', '--port', '8765']), 0)
-            serve.assert_called_once_with(home / 'memory.sqlite3', 8765, token, '0.15.0')
+            serve.assert_called_once_with(home / 'memory.sqlite3', 8765, token, '0.15.1')
             self.assertTrue((home / 'memory.sqlite3').is_file())

@@ -102,3 +102,44 @@ class Monitor(unittest.TestCase):
         self.cli('agent-enroll', 99, '--output', self.home.parent / 'missing.json', code=1)
         self.cli('asset-add', 'server-1')
         self.cli('agent-enroll', 1, '--output', self.home.parent / 'secret.txt', code=1)
+
+    def test_asset_snapshot_export_is_secret_free_and_verifiable(self):
+        self.cli('asset-add', 'сервер-1')
+        self.cli('asset-add', 'server-2')
+        self.cli('heartbeat', 1)
+        credential = self.home.parent / 'credential.json'
+        self.cli('agent-enroll', 1, '--output', credential)
+        token = json.loads(credential.read_text(encoding='utf-8'))['token']
+        target = self.home.parent / 'assets.json'
+        output = self.cli('asset-export', '--output', target, '--stale-after', 60, '--checksum')
+        self.assertEqual(output, 'Exported 2 asset(s) with SHA-256\n')
+        data = json.loads(target.read_text(encoding='utf-8'))
+        self.assertEqual(set(data), {'stale_after', 'assets'})
+        self.assertEqual(data['stale_after'], 60)
+        self.assertEqual([row['id'] for row in data['assets']], [1, 2])
+        serialized = target.read_text(encoding='utf-8')
+        self.assertNotIn(token, serialized)
+        self.assertNotIn('token_hash', serialized)
+        self.assertNotIn('key_hash', serialized)
+        self.assertEqual(self.cli('verify-export', target), 'Export checksum verified\n')
+        if os.name == 'posix':
+            self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(Path(str(target) + '.sha256').stat().st_mode & 0o777, 0o600)
+        self.assertNotIn(str(target), self.cli('audit'))
+
+    def test_asset_snapshot_export_never_overwrites(self):
+        self.cli('asset-add', 'server-1')
+        target = self.home.parent / 'assets.json'
+        self.cli('asset-export', '--output', target)
+        before = target.read_bytes()
+        self.cli('asset-export', '--output', target, code=1)
+        self.assertEqual(target.read_bytes(), before)
+        blocked = self.home.parent / 'blocked.json'
+        sidecar = Path(str(blocked) + '.sha256')
+        sidecar.write_text('existing', encoding='ascii')
+        self.cli('asset-export', '--output', blocked, '--checksum', code=1)
+        self.assertFalse(blocked.exists())
+        self.assertEqual(sidecar.read_text(encoding='ascii'), 'existing')
+        self.cli('asset-export', '--output', self.home.parent / 'assets.txt', code=1)
+        self.cli('asset-export', '--output', self.home.parent / 'invalid.json',
+                 '--stale-after', 0, code=1)

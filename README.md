@@ -326,3 +326,14 @@ The dashboard uses the same local CLI query as `odis.py assets`. It does not dis
 ## 0.17.1 · Dashboard state triage
 
 The asset window shows counts for `online`, `stale` and `never` and can filter its current snapshot to one state. Filtering is local and does not query or mutate the notebook. Changing the stale threshold takes effect only after **Refresh**; invalid input preserves the last valid table.
+
+## 0.18.0 · Verifiable asset snapshots
+
+Export the current derived state to a new protected JSON file, optionally with a SHA-256 sidecar:
+
+```sh
+python3 odis.py asset-export --output ./asset-state.json --stale-after 300 --checksum
+python3 odis.py verify-export ./asset-state.json
+```
+
+The snapshot records the explicit threshold plus asset IDs, names, latest heartbeat UTC and state. It never contains collector tokens, token hashes or idempotency receipts. The JSON and sidecar are created with mode `0600` on POSIX, existing destinations are not replaced, and a sidecar collision rolls back the new JSON. SHA-256 detects later changes but does not authenticate the creator; asset names may still be operationally sensitive.

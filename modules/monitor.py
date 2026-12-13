@@ -137,3 +137,56 @@ def assets(db, stale_after=300):
     ''', (stale_after,))
     result = [dict(zip(('id', 'name', 'last_seen_utc', 'state'), row)) for row in rows]
     return json.dumps(result, ensure_ascii=False, indent=2)
+
+
+def _file_digest(path):
+    digest = hashlib.sha256()
+    with path.open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _remove_own_link(staged, published):
+    try:
+        if os.path.samefile(staged, published):
+            published.unlink()
+    except FileNotFoundError:
+        pass
+
+
+def export_file(db, path, stale_after=300, checksum=False):
+    """Export a secret-free asset-state snapshot without replacing files."""
+    path = Path(path)
+    if path.suffix.lower() != '.json':
+        raise ValueError('Choose a new .json file')
+    rows = json.loads(assets(db, stale_after))
+    sidecar = Path(str(path) + '.sha256')
+    with tempfile.TemporaryDirectory(dir=path.parent, prefix='.odis-') as folder:
+        staged = Path(folder) / 'assets.json'
+        with open(staged, 'x', encoding='utf-8',
+                  opener=lambda name, flags: os.open(name, flags, 0o600)) as out:
+            json.dump({'stale_after': stale_after, 'assets': rows}, out,
+                      ensure_ascii=False, indent=2)
+            out.write('\n')
+        staged_checksum = Path(folder) / 'assets.json.sha256'
+        if checksum:
+            with open(staged_checksum, 'x', encoding='ascii',
+                      opener=lambda name, flags: os.open(name, flags, 0o600)) as out:
+                out.write(_file_digest(staged) + '\n')
+        published = False
+        try:
+            os.link(staged, path)
+            published = True
+            if checksum:
+                os.link(staged_checksum, sidecar)
+        except FileExistsError:
+            if published:
+                _remove_own_link(staged, path)
+            raise ValueError('Destination or checksum exists. Choose a new .json file.') from None
+        except OSError:
+            if published:
+                _remove_own_link(staged, path)
+            raise
+    suffix = ' with SHA-256' if checksum else ''
+    return f'Exported {len(rows)} asset(s){suffix}'

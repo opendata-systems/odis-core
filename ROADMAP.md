@@ -133,3 +133,7 @@ The existing local Tk interface opens a read-only asset table with an explicit 1
 ## 0.17.1 · Dashboard state triage
 
 The asset window summarizes online, stale and never-seen counts and filters the current snapshot by those states without querying again. Threshold changes still require explicit refresh, and invalid input leaves the last valid snapshot visible. No state, token or database row is changed.
+
+## 0.18.0 · Verifiable asset snapshots
+
+The CLI writes the current derived asset state and explicit stale threshold to a new mode-0600 JSON file, with an optional adjacent SHA-256 sidecar accepted by the existing offline verifier. The atomic no-overwrite flow exports only IDs, names, latest heartbeat times and states—never collector tokens, token hashes or idempotency receipts—and does not change the database.

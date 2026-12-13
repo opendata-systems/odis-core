@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.45.0'
+VERSION = '0.46.0'
 
 
 def connect(home):
@@ -162,6 +162,24 @@ def main(argv=None):
                                  metavar='BYTES')
     auth_log_export.add_argument('--checksum', action='store_true')
     auth_log_export.add_argument('--expect-sha256')
+    auth_log_compare = sub.add_parser(
+        'auth-log-compare', allow_abbrev=False,
+        help='Compare authentication outcomes without printing log content')
+    auth_log_compare.add_argument('baseline', type=Path)
+    auth_log_compare.add_argument('current', type=Path)
+    auth_log_compare.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
+                                  metavar='BYTES')
+    auth_log_compare_export = sub.add_parser(
+        'auth-log-compare-export', allow_abbrev=False,
+        help='Write a protected content-free authentication comparison JSON')
+    auth_log_compare_export.add_argument('baseline', type=Path)
+    auth_log_compare_export.add_argument('current', type=Path)
+    auth_log_compare_export.add_argument('--output', type=Path, required=True)
+    auth_log_compare_export.add_argument(
+        '--max-bytes', type=int, default=logs.MAX_BYTES, metavar='BYTES')
+    auth_log_compare_export.add_argument('--checksum', action='store_true')
+    auth_log_compare_export.add_argument('--expect-baseline-sha256')
+    auth_log_compare_export.add_argument('--expect-current-sha256')
     access_log_summary = sub.add_parser(
         'access-log-summary', allow_abbrev=False,
         help='Count HTTP response classes without printing access-log content')
@@ -446,6 +464,24 @@ def main(argv=None):
             print(logs.export_auth_summary(
                 args.path, args.output, args.max_bytes, args.checksum,
                 args.expect_sha256))
+            return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'auth-log-compare':
+        try:
+            print(logs.compare_auth(
+                args.baseline, args.current, args.max_bytes))
+            return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'auth-log-compare-export':
+        try:
+            print(logs.export_auth_comparison(
+                args.baseline, args.current, args.output,
+                args.max_bytes, args.checksum,
+                args.expect_baseline_sha256, args.expect_current_sha256))
             return 0
         except ValueError as exc:
             print(exc, file=sys.stderr)

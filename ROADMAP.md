@@ -337,3 +337,7 @@ The local log-summary window explicitly opens a separate authentication outcome 
 ## 0.45.0 · Machine-readable authentication check
 
 The offline CLI emits the same content-free authentication summary and exits with status 2 when failed or invalid-user counts exceed their explicit non-negative limits, or when accepted outcomes exceed an optional separate limit. Defaults allow neither failed nor invalid-user matches and do not limit accepted outcomes; status 0 means all configured limits pass and 1 means invalid input or runtime failure, without an incident verdict, scheduler or notebook.
+
+## 0.46.0 · Verifiable authentication log comparison
+
+The offline CLI compares an approved baseline and current authentication log using only source hashes, metadata deltas and signed outcome deltas. A protected mode-0600 no-overwrite export can bind both reviewed digests and add a verifiable sidecar; no identity, address, unit, method, message, path, notebook data, network request or model call is emitted.

@@ -736,6 +736,19 @@ python3 odis.py auth-log-check ./auth.log \
 
 The default allows no `failed` or `invalid_user` matches and does not limit `accepted`. The command prints the same content-free summary and exits `2` when a configured count is exceeded, `0` when all configured limits pass, and `1` for invalid input or a runtime error. Limits must be non-negative. Unknown lines never trigger attention. A threshold breach is a lexical operational signal requiring review of the authorized source, not proof of an attack, account compromise or successful access.
 
+## 0.46.0 · Verifiable authentication log comparison
+
+Compare an approved baseline and current auth log, then optionally export the report:
+
+```sh
+python3 odis.py auth-log-compare ./baseline-auth.log ./current-auth.log
+python3 odis.py auth-log-compare-export ./baseline-auth.log ./current-auth.log \
+  --output ./auth-comparison.json --checksum
+python3 odis.py verify-export ./auth-comparison.json
+```
+
+The report contains only both source hashes, `changed`, signed byte and line deltas, and signed deltas for the four authentication outcomes. The export uses mode `0600` on POSIX, atomic no-overwrite publication and optional sidecar rollback. `--expect-baseline-sha256` and `--expect-current-sha256` bind it to both reviewed sources. Identities, addresses, units, methods, messages and paths are never returned or stored; deltas remain lexical review signals rather than incident conclusions.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

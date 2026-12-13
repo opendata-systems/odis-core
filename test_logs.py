@@ -276,6 +276,92 @@ class LogSummary(unittest.TestCase):
             self.assertNotIn(str(path), output)
             self.assertFalse(home.exists())
 
+    def test_auth_log_compare_returns_only_outcome_deltas_and_digests(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            home = folder / 'unused'
+            baseline = folder / 'private-baseline-auth.log'
+            current = folder / 'private-current-auth.log'
+            baseline_content = (
+                b'host sshd: Accepted publickey for baseline-user from 192.0.2.1\n'
+                b'host sshd: Failed password for known-user from 192.0.2.2\n')
+            current_content = (
+                b'host sshd: Accepted publickey for current-user from 192.0.2.3\n'
+                b'host sshd: Failed password for known-user from 192.0.2.4\n'
+                b'host sshd: Failed password for invalid user hidden from 192.0.2.5\n')
+            baseline.write_bytes(baseline_content)
+            current.write_bytes(current_content)
+            output = self.cli(home, 'auth-log-compare', baseline, current)
+            report = json.loads(output)
+            self.assertEqual(report, {
+                'baseline_sha256': hashlib.sha256(baseline_content).hexdigest(),
+                'current_sha256': hashlib.sha256(current_content).hexdigest(),
+                'changed': True,
+                'bytes_delta': len(current_content) - len(baseline_content),
+                'lines_delta': 1,
+                'nonempty_lines_delta': 1,
+                'authentication_deltas': {
+                    'accepted': 0, 'failed': 0,
+                    'invalid_user': 1, 'unknown': 0,
+                },
+            })
+            self.assertNotIn('baseline-user', output)
+            self.assertNotIn('current-user', output)
+            self.assertNotIn('192.0.2.', output)
+            self.assertNotIn(str(baseline), output)
+            same = json.loads(self.cli(
+                home, 'auth-log-compare', current, current))
+            self.assertFalse(same['changed'])
+            self.assertTrue(all(
+                value == 0
+                for value in same['authentication_deltas'].values()))
+            self.assertFalse(home.exists())
+
+    def test_auth_log_comparison_export_is_protected_and_bound(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            home = folder / 'unused'
+            baseline = folder / 'baseline.log'
+            current = folder / 'current.log'
+            baseline.write_bytes(
+                b'host sshd: Accepted publickey for private-user\n')
+            current.write_bytes(
+                b'host sshd: Failed password for private-user\n')
+            baseline_digest = hashlib.sha256(baseline.read_bytes()).hexdigest()
+            current_digest = hashlib.sha256(current.read_bytes()).hexdigest()
+            target = folder / 'auth-comparison.json'
+            output = self.cli(
+                home, 'auth-log-compare-export', baseline, current,
+                '--output', target, '--checksum',
+                '--expect-baseline-sha256', baseline_digest,
+                '--expect-current-sha256', current_digest)
+            self.assertEqual(
+                output,
+                'Exported authentication log comparison with SHA-256\n')
+            report = json.loads(target.read_text(encoding='utf-8'))
+            self.assertEqual(report['authentication_deltas']['accepted'], -1)
+            self.assertEqual(report['authentication_deltas']['failed'], 1)
+            serialized = target.read_text(encoding='utf-8')
+            self.assertNotIn('private-user', serialized)
+            self.assertNotIn(str(baseline), serialized)
+            self.assertEqual(
+                self.cli(home, 'verify-export', target),
+                'Export checksum verified\n')
+            if os.name == 'posix':
+                self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+            current.write_bytes(b'host sshd: authentication failure; changed\n')
+            changed = folder / 'changed.json'
+            output = self.cli(
+                home, 'auth-log-compare-export', baseline, current,
+                '--output', changed,
+                '--expect-baseline-sha256', baseline_digest,
+                '--expect-current-sha256', current_digest, code=1)
+            self.assertEqual(
+                output,
+                'Current authentication log changed since review\n')
+            self.assertFalse(changed.exists())
+            self.assertFalse(home.exists())
+
     def test_rfc_syslog_priority_precedes_message_words(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

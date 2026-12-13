@@ -306,6 +306,25 @@ def auth_summary(path, max_bytes=MAX_BYTES):
     return json.dumps({**result, 'authentication': counts}, indent=2)
 
 
+def compare_auth(baseline_path, current_path, max_bytes=MAX_BYTES):
+    """Compare two auth logs using only outcome deltas and source metadata."""
+    baseline = json.loads(auth_summary(baseline_path, max_bytes))
+    current = json.loads(auth_summary(current_path, max_bytes))
+    return json.dumps({
+        'baseline_sha256': baseline['sha256'],
+        'current_sha256': current['sha256'],
+        'changed': baseline['sha256'] != current['sha256'],
+        'bytes_delta': current['bytes'] - baseline['bytes'],
+        'lines_delta': current['lines'] - baseline['lines'],
+        'nonempty_lines_delta': (
+            current['nonempty_lines'] - baseline['nonempty_lines']),
+        'authentication_deltas': {
+            name: current['authentication'][name] - baseline['authentication'][name]
+            for name in baseline['authentication']
+        },
+    }, indent=2)
+
+
 def compare_access(baseline_path, current_path, max_bytes=MAX_BYTES):
     """Compare two access logs using only response-class deltas."""
     baseline = json.loads(access_summary(baseline_path, max_bytes))
@@ -439,6 +458,27 @@ def export_auth_summary(path, output, max_bytes=MAX_BYTES, checksum=False,
     return _export_report(
         summary, output, checksum, 'auth-log-summary',
         'authentication log summary')
+
+
+def export_auth_comparison(baseline_path, current_path, output,
+                           max_bytes=MAX_BYTES, checksum=False,
+                           expected_baseline_sha256=None,
+                           expected_current_sha256=None):
+    """Publish protected authentication deltas without identity or content."""
+    report = json.loads(compare_auth(baseline_path, current_path, max_bytes))
+    for expected, key, label in (
+            (expected_baseline_sha256, 'baseline_sha256', 'Baseline'),
+            (expected_current_sha256, 'current_sha256', 'Current')):
+        if expected is None:
+            continue
+        if not re.fullmatch(r'[0-9a-f]{64}', expected):
+            raise ValueError(
+                f'Expected {label.lower()} SHA-256 must be 64 lowercase hex characters')
+        if report[key] != expected:
+            raise ValueError(f'{label} authentication log changed since review')
+    return _export_report(
+        report, output, checksum, 'auth-log-comparison',
+        'authentication log comparison')
 
 
 def export_access_comparison(baseline_path, current_path, output,

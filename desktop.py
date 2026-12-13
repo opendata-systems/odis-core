@@ -157,6 +157,76 @@ class HistoryWindow(tk.Toplevel):
                 self.status.configure(text=result)
 
 
+class HeartbeatHistoryWindow(tk.Toplevel):
+    """Read-only, manually paged heartbeat metadata for one asset."""
+
+    PAGE_SIZE = 25
+
+    def __init__(self, parent, command, asset_id, rows):
+        super().__init__(parent)
+        self.title(f'ODIS · Asset {asset_id} heartbeats')
+        self.minsize(520, 320)
+        self.command = command
+        self.asset_id = asset_id
+        self.cursors = []
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(1, weight=1)
+        nav = ttk.Frame(self, padding=10)
+        nav.grid(row=0, columnspan=2, sticky='ew')
+        self.newer = ttk.Button(nav, text='Newer', command=self.previous)
+        self.newer.pack(side='left')
+        self.older = ttk.Button(nav, text='Older', command=self.next_page)
+        self.older.pack(side='left', padx=6)
+        self.status = ttk.Label(nav)
+        self.status.pack(side='right')
+        self.table = ttk.Treeview(self, columns=('id', 'utc'), show='headings',
+                                  selectmode='browse', height=12)
+        self.table.heading('id', text='Event')
+        self.table.column('id', width=90, minwidth=60)
+        self.table.heading('utc', text='Received UTC')
+        self.table.column('utc', width=260, minwidth=160)
+        self.table.grid(row=1, column=0, sticky='nsew', padx=(10, 0), pady=(0, 10))
+        scroll = ttk.Scrollbar(self, orient='vertical', command=self.table.yview)
+        scroll.grid(row=1, column=1, sticky='ns', padx=(0, 10), pady=(0, 10))
+        self.table.configure(yscrollcommand=scroll.set)
+        self.render(rows)
+
+    def fetch(self, before=None):
+        args = ['asset-heartbeats', str(self.asset_id), '--limit', str(self.PAGE_SIZE + 1)]
+        if before is not None:
+            args.extend(('--before', str(before)))
+        data = self.command(*args)
+        return json.loads(data) if data is not None else None
+
+    def render(self, rows):
+        self.table.delete(*self.table.get_children())
+        self.page = rows[:self.PAGE_SIZE]
+        for row in self.page:
+            self.table.insert('', 'end', iid=str(row['id']),
+                              values=(row['id'], row['received_utc']))
+        self.table.yview_moveto(0)
+        self.newer.configure(state='normal' if self.cursors else 'disabled')
+        self.older.configure(state='normal' if len(rows) > self.PAGE_SIZE else 'disabled')
+        self.status.configure(text=(f'Asset {self.asset_id} · Page {len(self.cursors) + 1} '
+                                    f'· {len(self.page)} events'))
+
+    def next_page(self):
+        if not self.page:
+            return
+        rows = self.fetch(self.page[-1]['id'])
+        if rows:
+            self.cursors.append(self.page[0]['id'] + 1)
+            self.render(rows)
+
+    def previous(self):
+        if not self.cursors:
+            return
+        rows = self.fetch(self.cursors[-1])
+        if rows is not None:
+            self.cursors.pop()
+            self.render(rows)
+
+
 class AssetsWindow(tk.Toplevel):
     """Local review and explicit export of heartbeat-derived asset state."""
 
@@ -203,9 +273,17 @@ class AssetsWindow(tk.Toplevel):
         self.export_button = ttk.Button(actions, text='Export full snapshot…',
                                         command=self.export)
         self.export_button.pack(side='right')
+        self.history_button = ttk.Button(actions, text='Heartbeat history…',
+                                         command=self.open_history)
+        self.history_button.pack(side='right', padx=8)
+        self.table.bind('<<TreeviewSelect>>', self.selection_changed)
         self.rows = []
         self.loaded_threshold = None
         self.refresh()
+
+    def selection_changed(self, event=None):
+        state = 'normal' if self.table.selection() else 'disabled'
+        self.history_button.configure(state=state)
 
     def _seconds(self):
         try:
@@ -248,6 +326,17 @@ class AssetsWindow(tk.Toplevel):
         if result:
             self.status.configure(text=result)
 
+    def open_history(self):
+        selected = self.table.selection()
+        if not selected:
+            return None
+        asset_id = int(selected[0])
+        result = self.command('asset-heartbeats', str(asset_id), '--limit',
+                              str(HeartbeatHistoryWindow.PAGE_SIZE + 1))
+        if result is None:
+            return None
+        return HeartbeatHistoryWindow(self, self.command, asset_id, json.loads(result))
+
     def render(self, event=None):
         selected = self.rows
         if self.state.get() != 'all':
@@ -262,6 +351,7 @@ class AssetsWindow(tk.Toplevel):
         self.status.configure(text=(f'{len(selected)}/{len(self.rows)} shown · '
                                     f"{counts['online']} online · {counts['stale']} stale · "
                                     f"{counts['never']} never"))
+        self.selection_changed()
 
 
 class Review:

@@ -354,3 +354,7 @@ curl -H "Authorization: Bearer $ODIS_API_TOKEN" \
 ```
 
 Both CLI and authenticated loopback API return only event ID, asset ID and received UTC time. `before` is an exclusive event-ID cursor, so paging remains stable when a newer heartbeat arrives. Limits are 1–50, unknown assets and malformed or duplicate query parameters are rejected, and the API remains read-only. Names, tokens, token hashes and idempotency receipts are not returned.
+
+## 0.19.1 · Desktop heartbeat timeline
+
+Select one row in **Assets** and choose **Heartbeat history…** to inspect its event metadata in pages of 25. **Older** and **Newer** issue explicit local CLI reads; the window does not poll in the background. It displays only event ID and received UTC time, and never exposes collector credentials, receipt hashes or model output.

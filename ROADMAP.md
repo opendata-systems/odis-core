@@ -145,3 +145,7 @@ The asset window exports the full reviewed snapshot through the same protected C
 ## 0.19.0 · Asset heartbeat history
 
 CLI and authenticated loopback clients can page through one asset's heartbeat event metadata with a stable exclusive ID cursor and a 1–50 limit. Results contain only event ID, asset ID and received UTC time—never collector tokens, token hashes or idempotency receipts. Reads do not change the additive database schema or require a model.
+
+## 0.19.1 · Desktop heartbeat timeline
+
+The asset dashboard opens a manually paged, read-only event timeline for the selected asset through the same CLI metadata path. Pages show only event ID and received UTC time, never query in the background, and preserve the existing stable cursor behavior without changing the database.

@@ -250,7 +250,9 @@ class Window(unittest.TestCase):
             source_content = (
                 'INFO startup for private-user\nERROR denied private-token\n'
                 '192.0.2.1 - private-user [date] "GET /secret HTTP/1.1" 200 1\n'
-                '192.0.2.2 - - [date] "POST /login HTTP/1.1" 500 0\n')
+                '192.0.2.2 - - [date] "POST /login HTTP/1.1" 500 0\n'
+                'host sshd: Accepted publickey for accepted-user from 192.0.2.3\n'
+                'host sshd: Failed password for invalid user hidden from 192.0.2.4\n')
             source.write_bytes(gzip.compress(source_content.encode('utf8'), mtime=0))
             with patch('desktop.filedialog.askopenfilename',
                        return_value=str(source)) as dialog:
@@ -259,7 +261,7 @@ class Window(unittest.TestCase):
             root.update()
             details = window.details.get('1.0', 'end')
             summary = json.loads(details)
-            self.assertEqual(summary['lines'], 4)
+            self.assertEqual(summary['lines'], 6)
             self.assertTrue(summary['compressed'])
             self.assertEqual(summary['decoded_bytes'], len(source_content.encode('utf8')))
             self.assertEqual(summary['levels']['info'], 1)
@@ -279,7 +281,7 @@ class Window(unittest.TestCase):
             access_summary = json.loads(access_details)
             self.assertEqual(access_summary['statuses']['2xx'], 1)
             self.assertEqual(access_summary['statuses']['5xx'], 1)
-            self.assertEqual(access_summary['statuses']['unknown'], 2)
+            self.assertEqual(access_summary['statuses']['unknown'], 4)
             self.assertNotIn('private-user', access_details)
             self.assertNotIn('/secret', access_details)
             access_target = folder / 'access-summary.json'
@@ -289,6 +291,23 @@ class Window(unittest.TestCase):
                 access.export_button.invoke()
             self.assertEqual(json.loads(access_target.read_text('utf8')), access_summary)
             self.assertTrue(Path(str(access_target) + '.sha256').is_file())
+            auth = window.auth_summary()
+            root.update()
+            auth_details = auth.details.get('1.0', 'end')
+            auth_summary = json.loads(auth_details)
+            self.assertEqual(auth_summary['authentication']['accepted'], 1)
+            self.assertEqual(auth_summary['authentication']['invalid_user'], 1)
+            self.assertEqual(auth_summary['authentication']['unknown'], 4)
+            self.assertNotIn('accepted-user', auth_details)
+            self.assertNotIn('192.0.2.', auth_details)
+            self.assertNotIn(str(source), auth_details)
+            auth_target = folder / 'auth-summary.json'
+            auth.checksum.set(True)
+            with patch('desktop.filedialog.asksaveasfilename',
+                       return_value=str(auth_target)):
+                auth.export_button.invoke()
+            self.assertEqual(json.loads(auth_target.read_text('utf8')), auth_summary)
+            self.assertTrue(Path(str(auth_target) + '.sha256').is_file())
             access_baseline = folder / 'baseline-access.log'
             access_baseline.write_text(
                 '192.0.2.3 - baseline-user [date] "GET /ok HTTP/1.1" 200 1\n'
@@ -363,6 +382,16 @@ class Window(unittest.TestCase):
                 error.assert_called_once()
                 self.assertIn('changed since review', error.call_args.args[1])
             self.assertFalse(changed_access.exists())
+            changed_auth = folder / 'changed-auth.json'
+            with patch('desktop.filedialog.asksaveasfilename',
+                       return_value=str(changed_auth)), \
+                    patch('desktop.messagebox.showerror') as error:
+                auth.export_button.invoke()
+                error.assert_called_once()
+                self.assertIn(
+                    'Authentication log file changed since review',
+                    error.call_args.args[1])
+            self.assertFalse(changed_auth.exists())
             changed_access_comparison = folder / 'changed-access-comparison.json'
             with patch('desktop.filedialog.asksaveasfilename',
                        return_value=str(changed_access_comparison)), \

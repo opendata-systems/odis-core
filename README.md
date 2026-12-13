@@ -720,6 +720,10 @@ python3 odis.py verify-export ./auth-summary.json
 
 The export uses mode `0600` on POSIX, atomic no-overwrite publication and sidecar rollback. `--expect-sha256` binds it to a previously reviewed source digest and rejects a changed plain or gzip log. The file contains no username, address, unit, authentication method, message or source path; offline checksum verification detects later report changes but does not authenticate its author.
 
+## 0.44.2 · Desktop authentication summary review
+
+After choosing **Log summary…**, select **Authentication summary…** to inspect the same plain or gzip source in a separate content-free window. Only source metadata and the four aggregate outcome counts are displayed. **Export reviewed authentication summary…** uses the protected no-overwrite path, can add a checksum sidecar and binds the report to the displayed source digest; changing the file blocks export. No username, address, unit, method, message or path is displayed, and no background read or model call occurs.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

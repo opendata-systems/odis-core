@@ -329,3 +329,7 @@ The offline CLI classifies common sshd and PAM text or journald JSON `MESSAGE` l
 ## 0.44.1 · Verifiable authentication summary export
 
 The CLI writes the content-free authentication counts to a new mode-0600 JSON file with optional SHA-256 sidecar verification. Atomic no-overwrite publication can bind to the reviewed source digest, rolls back on sidecar conflicts and retains no identity, address, unit, method, message, path or notebook record.
+
+## 0.44.2 · Desktop authentication summary review
+
+The local log-summary window explicitly opens a separate authentication outcome view for the same reviewed plain or gzip source. Protected export is bound to its displayed source digest and is refused if the log changes, with optional checksum output and no identity, address, unit, method, message, path, background read or model call.

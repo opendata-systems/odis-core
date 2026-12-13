@@ -322,3 +322,7 @@ The client reads at most 4 KiB from a regular credential file, requires no group
 Open the existing desktop interface and choose **Assets** to inspect the local registry. The read-only window shows asset ID, name, latest heartbeat UTC and the derived `never`, `online` or `stale` state. Choose a 1–86400 second threshold and refresh manually.
 
 The dashboard uses the same local CLI query as `odis.py assets`. It does not display collector tokens or idempotency receipts, contact the API, start a model, poll in the background or modify asset state. Keep asset names appropriate for local operational display.
+
+## 0.17.1 · Dashboard state triage
+
+The asset window shows counts for `online`, `stale` and `never` and can filter its current snapshot to one state. Filtering is local and does not query or mutate the notebook. Changing the stale threshold takes effect only after **Refresh**; invalid input preserves the last valid table.

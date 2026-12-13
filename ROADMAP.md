@@ -129,3 +129,7 @@ A CLI client reads a bounded, private credential file and sends one heartbeat to
 ## 0.17.0 · Desktop asset dashboard
 
 The existing local Tk interface opens a read-only asset table with an explicit 1–86400 second stale threshold and manual refresh. It shows asset ID, name, latest heartbeat UTC and derived state through the same CLI path, without tokens, receipt keys, background network access, model calls or database changes.
+
+## 0.17.1 · Dashboard state triage
+
+The asset window summarizes online, stale and never-seen counts and filters the current snapshot by those states without querying again. Threshold changes still require explicit refresh, and invalid input leaves the last valid snapshot visible. No state, token or database row is changed.

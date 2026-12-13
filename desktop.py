@@ -163,7 +163,7 @@ class AssetsWindow(tk.Toplevel):
     def __init__(self, parent, command):
         super().__init__(parent)
         self.title('ODIS · Local assets')
-        self.minsize(640, 320)
+        self.minsize(760, 320)
         self.command = command
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
@@ -174,6 +174,13 @@ class AssetsWindow(tk.Toplevel):
         self.seconds = ttk.Spinbox(controls, from_=1, to=86400, width=8,
                                    textvariable=self.threshold)
         self.seconds.pack(side='left', padx=6)
+        ttk.Label(controls, text='State').pack(side='left', padx=(8, 4))
+        self.state = tk.StringVar(self, 'all')
+        self.filter = ttk.Combobox(controls, state='readonly', width=7,
+                                   textvariable=self.state,
+                                   values=('all', 'online', 'stale', 'never'))
+        self.filter.pack(side='left')
+        self.filter.bind('<<ComboboxSelected>>', self.render)
         ttk.Button(controls, text='Refresh', command=self.refresh).pack(side='left')
         self.status = ttk.Label(controls)
         self.status.pack(side='right')
@@ -188,6 +195,7 @@ class AssetsWindow(tk.Toplevel):
         scroll = ttk.Scrollbar(self, orient='vertical', command=self.table.yview)
         scroll.grid(row=1, column=1, sticky='ns', padx=(0, 10), pady=(0, 10))
         self.table.configure(yscrollcommand=scroll.set)
+        self.rows = []
         self.refresh()
 
     def refresh(self):
@@ -201,13 +209,23 @@ class AssetsWindow(tk.Toplevel):
         result = self.command('assets', '--stale-after', str(seconds))
         if result is None:
             return
-        rows = json.loads(result)
+        self.rows = json.loads(result)
+        self.render()
+
+    def render(self, event=None):
+        selected = self.rows
+        if self.state.get() != 'all':
+            selected = [row for row in self.rows if row['state'] == self.state.get()]
         self.table.delete(*self.table.get_children())
-        for row in rows:
+        for row in selected:
             self.table.insert('', 'end', iid=str(row['id']),
                               values=(row['id'], row['name'], row['last_seen_utc'] or '—',
                                       row['state']))
-        self.status.configure(text=f'{len(rows)} asset' + ('' if len(rows) == 1 else 's'))
+        counts = {state: sum(row['state'] == state for row in self.rows)
+                  for state in ('online', 'stale', 'never')}
+        self.status.configure(text=(f'{len(selected)}/{len(self.rows)} shown · '
+                                    f"{counts['online']} online · {counts['stale']} stale · "
+                                    f"{counts['never']} never"))
 
 
 class Review:

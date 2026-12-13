@@ -29,7 +29,18 @@ class Window(unittest.TestCase):
             self.assertEqual(window.table.item('1', 'values'),
                              ('1', 'server-1', '2000-01-01 00:00:00', 'stale'))
             self.assertEqual(window.table.item('2', 'values'), ('2', 'server-2', '—', 'never'))
-            self.assertEqual(window.status.cget('text'), '2 assets')
+            self.assertEqual(window.status.cget('text'),
+                             '2/2 shown · 0 online · 1 stale · 1 never')
+            window.state.set('stale')
+            window.filter.event_generate('<<ComboboxSelected>>')
+            root.update()
+            self.assertEqual(window.table.get_children(), ('1',))
+            self.assertEqual(window.status.cget('text'),
+                             '1/2 shown · 0 online · 1 stale · 1 never')
+            window.state.set('all')
+            window.filter.event_generate('<<ComboboxSelected>>')
+            root.update()
+            self.assertEqual(window.table.get_children(), ('1', '2'))
             window.threshold.set('0')
             with patch('desktop.messagebox.showerror') as error:
                 window.refresh()

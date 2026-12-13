@@ -421,3 +421,7 @@ The desktop watches a selected plain log only after explicit start, with optiona
 ## 0.54.1 · Delayed log rotation
 
 Both interfaces surface up to three consecutive missing polls during rotation. The same source can resume at its cursor. New files start at zero. Initial absence, persistent gaps and access errors fail explicitly.
+
+## 0.55.0 · Verifiable log-watch session export
+
+A finite foreground watch can explicitly write one protected content-free session summary with an optional SHA-256 sidecar. It aggregates poll, line, event, counter and alert totals plus public limits and completion reason, while retaining no path, source digest, log content, notebook record or model data. Alert termination can export the completed prefix; interruption and read failure publish nothing.

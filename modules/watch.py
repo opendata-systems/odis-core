@@ -117,6 +117,55 @@ def parse_limits(kind, options):
     return limits
 
 
+class Session:
+    """Aggregate content-free poll metadata without retaining source details."""
+
+    def __init__(self, kind, from_start, limits):
+        field, labels, _ = logs.KINDS[kind]
+        self.kind = kind
+        self.field = field
+        self.from_start = from_start
+        self.limits = dict(limits)
+        self.polls = 0
+        self.lines = 0
+        self.alert_polls = 0
+        self.events = dict.fromkeys(
+            ('started', 'update', 'reset', 'replaced', 'resumed', 'missing'), 0)
+        self.counts = dict.fromkeys(labels, 0)
+
+    def add(self, report):
+        self.polls += 1
+        self.lines += report['lines']
+        self.events[report['event']] += 1
+        self.alert_polls += bool(report.get('exceeded'))
+        for name, count in report[self.field].items():
+            self.counts[name] += count
+
+    def report(self, ended):
+        return {
+            'kind': self.kind,
+            'from_start': self.from_start,
+            'ended': ended,
+            'polls': self.polls,
+            'lines': self.lines,
+            'alert_polls': self.alert_polls,
+            'limits': self.limits,
+            'events': self.events,
+            self.field: self.counts,
+        }
+
+
+def export_session(session, ended, output, checksum=False):
+    return logs._export_report(
+        session.report(ended), output, checksum,
+        'log-watch-session', 'log watch session')
+
+
+def validate_session_output(output):
+    if output is not None and output.suffix.lower() != '.json':
+        raise ValueError('Choose a new .json file')
+
+
 def reports(path, kind, from_start, interval, polls, limits=None):
     if not 1 <= interval <= 3600 or (polls is not None and polls < 1):
         raise ValueError('Use an interval of 1–3600 seconds and a positive poll count')

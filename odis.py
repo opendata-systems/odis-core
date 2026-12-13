@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs, watch)
 from modules.adapters import generate
 
-VERSION = '0.54.1'
+VERSION = '0.55.0'
 
 
 def connect(home):
@@ -152,6 +152,10 @@ def main(argv=None):
                            help='Report counts above a per-poll limit (repeat for other counters)')
     log_watch.add_argument('--stop-on-alert', action='store_true',
                            help='Exit 2 on the first poll over a limit (requires --max)')
+    log_watch.add_argument('--summary-output', type=Path,
+                           help='Write a content-free session summary after a finite run')
+    log_watch.add_argument('--checksum', action='store_true',
+                           help='Also write SUMMARY-OUTPUT.sha256')
     log_summary = sub.add_parser(
         'log-summary', allow_abbrev=False,
         help='Summarize a bounded local log without printing its content')
@@ -543,14 +547,29 @@ def main(argv=None):
             limits = watch.parse_limits(args.kind, args.max)
             if args.stop_on_alert and not limits:
                 raise ValueError('--stop-on-alert requires at least one --max')
+            if args.summary_output is not None and args.polls is None:
+                raise ValueError('--summary-output requires --polls')
+            if args.checksum and args.summary_output is None:
+                raise ValueError('--checksum requires --summary-output')
+            watch.validate_session_output(args.summary_output)
             alerted = False
+            session = watch.Session(args.kind, args.from_start, limits)
             for report in watch.reports(args.path, args.kind, args.from_start,
                                         args.interval, args.polls, limits):
+                session.add(report)
                 print(json.dumps(report), flush=True)
                 if report.get('exceeded'):
                     alerted = True
                     if args.stop_on_alert:
+                        if args.summary_output is not None:
+                            print(watch.export_session(
+                                session, 'alert', args.summary_output, args.checksum),
+                                file=sys.stderr)
                         return 2
+            if args.summary_output is not None:
+                print(watch.export_session(
+                    session, 'polls', args.summary_output, args.checksum),
+                    file=sys.stderr)
             return 2 if alerted else 0
         except KeyboardInterrupt:
             return 130

@@ -945,3 +945,13 @@ The window keeps the latest 100 polls in memory. **Stop** keeps the table visibl
 After a successful start, the CLI and desktop tolerate three consecutive polls with the file missing. These polls show `missing` and a null backlog, meaning no data was available. The desktop highlights the gap. A fourth absence stops monitoring. A finite run ending in a gap exits 1.
 
 If the same file returns with its cursor intact, `resumed` continues from that position. A replacement starts at byte zero. Events written only to the old file after rotation may be missed. Access errors still stop the watch immediately.
+
+## 0.55.0 · Export a completed watch session
+
+```sh
+python3 odis.py log-watch ./server.log --polls 30 --max error=2 \
+  --summary-output ./watch-session.json --checksum
+python3 odis.py verify-export ./watch-session.json
+```
+
+`--summary-output` requires a finite positive `--polls` value and writes a new mode-`0600` JSON file only after the final successful poll or an explicit `--stop-on-alert` result. The summary contains the kind, `from_start`, completion reason, public limits and aggregate poll, line, event, counter and alert totals. It contains no path, source digest or log content and creates no notebook record. A read failure or Ctrl+C publishes nothing. Existing destination or checksum files are never overwritten.

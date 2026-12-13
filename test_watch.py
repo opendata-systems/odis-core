@@ -24,11 +24,14 @@ class LogWatch(unittest.TestCase):
         with self.path.open('ab') as stream:
             stream.write(data)
 
-    def cli(self, *flags, code=0):
+    def cli(self, *flags, code=0, finite=True):
         output = io.StringIO()
+        args = ['--home', str(self.home), 'log-watch', str(self.path)]
+        if finite:
+            args.extend(('--polls', '1'))
+        args.extend(map(str, flags))
         with redirect_stdout(output), redirect_stderr(output), patch('odis.generate') as model:
-            actual = odis.main(['--home', str(self.home), 'log-watch', str(self.path),
-                                '--polls', '1', *flags])
+            actual = odis.main(args)
         self.assertEqual(actual, code, output.getvalue())
         model.assert_not_called()
         self.assertFalse(self.home.exists())
@@ -105,6 +108,55 @@ class LogWatch(unittest.TestCase):
         with patch('modules.watch.time.sleep', side_effect=lambda _: self.path.unlink()):
             output = self.cli('--polls', '2', code=1)
         self.assertIn('unavailable at final poll', output)
+
+    def test_session_summary_aggregates_without_source_details(self):
+        self.append(b'ERROR private\nWARNING private\n')
+        output = self.path.parent / 'session.json'
+        with patch('modules.watch.time.sleep',
+                   side_effect=lambda _: self.append(b'ERROR private\n')):
+            stream = self.cli('--from-start', '--polls', '2', '--max', 'error=0',
+                              '--summary-output', output, code=2)
+        rows = stream.splitlines()
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[-1], 'Exported log watch session')
+        report = json.loads(output.read_text('utf8'))
+        self.assertEqual(report, {
+            'kind': 'severity', 'from_start': True, 'ended': 'polls',
+            'polls': 2, 'lines': 3, 'alert_polls': 2,
+            'limits': {'error': 0},
+            'events': {'started': 1, 'update': 1, 'reset': 0, 'replaced': 0,
+                       'resumed': 0, 'missing': 0},
+            'levels': {'critical': 0, 'error': 2, 'warning': 1,
+                       'info': 0, 'debug': 0, 'unknown': 0},
+        })
+        serialized = output.read_text('utf8')
+        self.assertNotIn('private', serialized)
+        self.assertNotIn(str(self.path), serialized)
+        self.assertEqual(output.stat().st_mode & 0o777, 0o600)
+
+    def test_session_export_on_alert_is_verifiable_and_never_overwrites(self):
+        self.append(b'{"status":503,"private":"secret"}\n')
+        output = self.path.parent / 'session.json'
+        stream = self.cli('--kind', 'access', '--from-start', '--polls', '4',
+                          '--max', '5xx=0', '--stop-on-alert',
+                          '--summary-output', output, '--checksum', code=2)
+        self.assertIn('Exported log watch session with SHA-256', stream)
+        self.assertEqual(json.loads(output.read_text('utf8'))['ended'], 'alert')
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(odis.main(['--home', str(self.home), 'verify-export',
+                                        str(output)]), 0)
+        before = output.read_bytes()
+        self.cli('--kind', 'access', '--from-start', '--max', '5xx=0',
+                 '--stop-on-alert', '--summary-output', output, code=1)
+        self.assertEqual(output.read_bytes(), before)
+
+    def test_session_export_options_fail_before_reading(self):
+        output = self.path.parent / 'session.json'
+        with patch('modules.logs.open_log') as opened:
+            self.cli('--summary-output', output, code=1, finite=False)
+            self.cli('--checksum', code=1)
+            self.cli('--summary-output', output.with_suffix('.txt'), code=1)
+        opened.assert_not_called()
 
     def test_permission_error_is_not_a_rotation_gap(self):
         source = watch.Watch(self.path)

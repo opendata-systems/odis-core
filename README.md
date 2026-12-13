@@ -403,3 +403,16 @@ The JSON records the asset ID, explicit threshold and every matching metadata-on
 ## 0.22.1 · Desktop heartbeat gap export
 
 In the gap-review window, choose whether to write a `.sha256` sidecar and select **Export full gap report…**. The export always uses the asset and threshold fixed when the window was opened and contains every matching interval, not only the visible page. It follows the same protected CLI path and can be checked with **Verify export…** in the main window.
+
+## 0.23.0 · Read-only heartbeat gap API
+
+Authenticated loopback clients can page through the same analysis without opening the desktop:
+
+```sh
+curl -H "Authorization: Bearer $ODIS_API_TOKEN" \
+  "http://127.0.0.1:8765/v1/assets/1/heartbeat-gaps?longer_than=300&limit=25"
+curl -H "Authorization: Bearer $ODIS_API_TOKEN" \
+  "http://127.0.0.1:8765/v1/assets/1/heartbeat-gaps?longer_than=300&before=100&limit=25"
+```
+
+The response fixes the threshold, returns metadata-only intervals and supplies `next_before` from the last ending-event ID. Query names, values and duplicates are validated before the read; limits remain 1–50 and the cursor is exclusive. The endpoint is authenticated, read-only and fixed to the existing loopback server, with no asset names, credentials, receipt hashes or model output.

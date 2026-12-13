@@ -173,3 +173,7 @@ The CLI exports one asset's complete thresholded gap report to a new mode-0600 J
 ## 0.22.1 · Desktop heartbeat gap export
 
 The local gap-review window exports the complete report for its reviewed asset and fixed threshold through the same protected CLI path, optionally with a SHA-256 sidecar. Export is an explicit action independent of the visible page and does not change the database or invoke a model.
+
+## 0.23.0 · Read-only heartbeat gap API
+
+Authenticated loopback clients can page through the same thresholded heartbeat-gap metadata with strict query validation and a stable exclusive ending-event cursor. The endpoint remains read-only, returns no asset name or credential data, and uses the existing fixed 127.0.0.1 binding without schema changes or model calls.

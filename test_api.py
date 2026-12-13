@@ -153,6 +153,50 @@ class LocalAPI(unittest.TestCase):
                 status, _, body = self.request(path, self.token)
                 self.assertEqual((status, body), (400, {'error': 'invalid_query'}))
 
+    def test_heartbeat_gaps_are_authenticated_and_paged(self):
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(odis.main(['--home', str(self.home), 'asset-add', 'server-1']), 0)
+            for _ in range(4):
+                self.assertEqual(odis.main(['--home', str(self.home), 'heartbeat', '1']), 0)
+        with closing(sqlite3.connect(self.home / 'memory.sqlite3')) as db, db:
+            db.executemany('UPDATE heartbeats SET received_utc=? WHERE id=?', [
+                ('2000-01-01 00:00:00', 1), ('2000-01-01 00:00:10', 2),
+                ('2000-01-01 00:10:10', 3), ('2000-01-01 00:10:30', 4),
+            ])
+        path = '/v1/assets/1/heartbeat-gaps?longer_than=5&limit=2'
+        self.assertEqual(self.request(path)[0], 401)
+        status, _, body = self.request(path, self.token)
+        self.assertEqual(status, 200)
+        self.assertEqual(body['longer_than'], 5)
+        self.assertEqual([row['to_id'] for row in body['gaps']], [4, 3])
+        self.assertEqual(body['next_before'], 3)
+        self.assertNotIn('server-1', json.dumps(body))
+        self.assertNotIn('token', json.dumps(body))
+        self.assertNotIn('key_hash', json.dumps(body))
+        status, _, body = self.request(
+            '/v1/assets/1/heartbeat-gaps?longer_than=5&before=3', self.token)
+        self.assertEqual(status, 200)
+        self.assertEqual([row['to_id'] for row in body['gaps']], [2])
+        self.assertEqual(body['next_before'], 2)
+        self.assertEqual(self.request('/v1/assets/1/heartbeat-gaps',
+                                      self.token, 'POST')[0], 405)
+
+    def test_heartbeat_gaps_query_is_strict(self):
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(odis.main(['--home', str(self.home), 'asset-add', 'server-1']), 0)
+        queries = ('longer_than=0', 'longer_than=86401', 'longer_than=x',
+                   'limit=0', 'limit=51', 'limit=x', 'before=0', 'before=x',
+                   'before=999999999999999999999', 'limit=1&limit=2', 'unknown=1')
+        for query in queries:
+            with self.subTest(query=query):
+                status, _, body = self.request(
+                    '/v1/assets/1/heartbeat-gaps?' + query, self.token)
+                self.assertEqual((status, body), (400, {'error': 'invalid_query'}))
+        for path in ('/v1/assets/99/heartbeat-gaps',
+                     '/v1/assets/999999999999999999999/heartbeat-gaps'):
+            status, _, body = self.request(path, self.token)
+            self.assertEqual((status, body), (400, {'error': 'invalid_query'}))
+
     def enroll(self, name='server-1'):
         target = self.home.parent / (name + '.json')
         with redirect_stdout(io.StringIO()):

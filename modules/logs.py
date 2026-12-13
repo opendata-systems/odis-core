@@ -305,6 +305,20 @@ def export_summary(path, output, max_bytes=MAX_BYTES, checksum=False,
     return _export_report(summary, output, checksum, 'log-summary', 'log summary')
 
 
+def export_access_summary(path, output, max_bytes=MAX_BYTES, checksum=False,
+                          expected_sha256=None):
+    """Publish protected HTTP status-class counts without request content."""
+    summary = json.loads(access_summary(path, max_bytes))
+    if expected_sha256 is not None:
+        if not re.fullmatch(r'[0-9a-f]{64}', expected_sha256):
+            raise ValueError(
+                'Expected access-log SHA-256 must be 64 lowercase hex characters')
+        if summary['sha256'] != expected_sha256:
+            raise ValueError('Access log file changed since review')
+    return _export_report(
+        summary, output, checksum, 'access-log-summary', 'access log summary')
+
+
 def export_comparison(baseline_path, current_path, output,
                       max_bytes=MAX_BYTES, checksum=False,
                       expected_baseline_sha256=None,

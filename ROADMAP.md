@@ -285,3 +285,7 @@ Lines beginning with a valid RFC syslog priority from 0 through 191 derive sever
 ## 0.39.0 · Content-free HTTP access summary
 
 The offline CLI counts `1xx` through `5xx` and unknown lines in common or combined HTTP access logs and selected structured JSON status fields. It shares the 1 GiB stable streaming reader, excludes addresses, identities, methods, URLs and messages, creates no notebook and treats response classes as operational context rather than attack evidence.
+
+## 0.39.1 · Verifiable HTTP access summary export
+
+The CLI writes content-free HTTP status-class counts to a new mode-0600 JSON file with an optional SHA-256 sidecar. Atomic no-overwrite publication can bind to the reviewed source digest, rolls back on sidecar conflicts and retains no address, identity, request, path or notebook record.

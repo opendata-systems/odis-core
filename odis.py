@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.39.0'
+VERSION = '0.39.1'
 
 
 def connect(home):
@@ -142,6 +142,15 @@ def main(argv=None):
     access_log_summary.add_argument('path', type=Path)
     access_log_summary.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
                                     metavar='BYTES')
+    access_log_export = sub.add_parser(
+        'access-log-summary-export', allow_abbrev=False,
+        help='Write a protected content-free HTTP access summary JSON')
+    access_log_export.add_argument('path', type=Path)
+    access_log_export.add_argument('--output', type=Path, required=True)
+    access_log_export.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
+                                   metavar='BYTES')
+    access_log_export.add_argument('--checksum', action='store_true')
+    access_log_export.add_argument('--expect-sha256')
     log_check = sub.add_parser(
         'log-check', allow_abbrev=False,
         help='Exit 2 when a bounded local log contains critical or error lines')
@@ -344,6 +353,15 @@ def main(argv=None):
     if args.action == 'access-log-summary':
         try:
             print(logs.access_summary(args.path, args.max_bytes))
+            return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'access-log-summary-export':
+        try:
+            print(logs.export_access_summary(
+                args.path, args.output, args.max_bytes, args.checksum,
+                args.expect_sha256))
             return 0
         except ValueError as exc:
             print(exc, file=sys.stderr)

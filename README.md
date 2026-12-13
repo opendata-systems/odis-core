@@ -615,6 +615,18 @@ python3 odis.py access-log-summary ./synthetic-access.log
 
 The JSON contains byte, line and non-empty-line counts, exact source SHA-256, and `1xx`–`5xx` plus `unknown` counts. Common/combined lines use the three-digit status immediately after the quoted request. JSON objects accept integer or three-digit string fields `status`, `status_code`, `http.status_code`, or nested `http.response.status_code`; booleans are rejected. The shared stable 1 GiB reader applies all no-follow, line and mutation protections. Client addresses, identities, methods, URLs, user agents and messages are never returned or stored. Status classes are operational context, not proof of malicious traffic.
 
+## 0.39.1 · Verifiable HTTP access summary export
+
+Write status-class counts to a new protected file:
+
+```sh
+python3 odis.py access-log-summary-export ./synthetic-access.log \
+  --output ./access-summary.json --checksum
+python3 odis.py verify-export ./access-summary.json
+```
+
+The export contains only the content-free summary. It uses mode `0600` on POSIX, atomic no-overwrite publication and optional sidecar rollback. `--expect-sha256` can bind publication to a previously reviewed source digest and refuses a changed log. Source and destination paths, addresses, identities and request data are never printed or stored.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

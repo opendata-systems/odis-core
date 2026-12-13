@@ -180,6 +180,48 @@ class LogSummary(unittest.TestCase):
             self.assertIn('exceeds', output)
             self.assertNotIn(str(path), output)
 
+    def test_access_summary_export_is_protected_and_digest_bound(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            home = folder / 'unused'
+            source = folder / 'private-access.log'
+            source.write_bytes(
+                b'192.0.2.1 - private-user [date] "GET /secret HTTP/1.1" 200 1\n'
+                b'192.0.2.2 - - [date] "POST /login HTTP/1.1" 500 0\n')
+            digest = hashlib.sha256(source.read_bytes()).hexdigest()
+            target = folder / 'access-summary.json'
+            output = self.cli(
+                home, 'access-log-summary-export', source,
+                '--output', target, '--expect-sha256', digest, '--checksum')
+            self.assertEqual(output, 'Exported access log summary with SHA-256\n')
+            data = json.loads(target.read_text(encoding='utf-8'))
+            self.assertEqual(data['statuses']['2xx'], 1)
+            self.assertEqual(data['statuses']['5xx'], 1)
+            serialized = target.read_text(encoding='utf-8')
+            self.assertNotIn('private-user', serialized)
+            self.assertNotIn('/secret', serialized)
+            self.assertNotIn(str(source), serialized)
+            self.assertEqual(
+                self.cli(home, 'verify-export', target),
+                'Export checksum verified\n')
+            if os.name == 'posix':
+                self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+                self.assertEqual(
+                    Path(str(target) + '.sha256').stat().st_mode & 0o777, 0o600)
+            source.write_bytes(
+                b'192.0.2.3 - - [date] "GET /changed HTTP/1.1" 404 0\n')
+            changed = folder / 'changed.json'
+            output = self.cli(
+                home, 'access-log-summary-export', source,
+                '--output', changed, '--expect-sha256', digest, code=1)
+            self.assertEqual(output, 'Access log file changed since review\n')
+            self.assertFalse(changed.exists())
+            before = target.read_bytes()
+            self.cli(home, 'access-log-summary-export', source,
+                     '--output', target, code=1)
+            self.assertEqual(target.read_bytes(), before)
+            self.assertFalse(home.exists())
+
     def test_limit_and_input_fail_without_disclosing_path(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

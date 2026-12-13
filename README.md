@@ -667,6 +667,10 @@ python3 odis.py access-log-compare-check ./baseline-access.log ./current-access.
 
 The default permits no increase in `5xx` and does not limit the `4xx` increase. The command prints the content-free comparison and exits `2` when a configured increase is exceeded, `0` when it passes, and `1` for invalid input or a runtime error. Limits must be non-negative. Existing baseline errors do not trigger attention by themselves; the result remains an operational review signal, not proof of an incident.
 
+## 0.41.2 · Desktop HTTP access comparison review
+
+In **HTTP status summary…**, choose **Compare to access baseline…** and explicitly select the approved baseline. A separate window displays only source hashes, metadata deltas and signed response-class deltas. **Export reviewed access comparison…** uses the protected no-overwrite flow, can add a checksum sidecar and binds the report to both displayed digests; changing either source blocks export. No address, identity, request, URL, path, background read or model call is introduced.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

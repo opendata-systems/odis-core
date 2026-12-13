@@ -284,6 +284,35 @@ class Window(unittest.TestCase):
                 access.export_button.invoke()
             self.assertEqual(json.loads(access_target.read_text('utf8')), access_summary)
             self.assertTrue(Path(str(access_target) + '.sha256').is_file())
+            access_baseline = folder / 'baseline-access.log'
+            access_baseline.write_text(
+                '192.0.2.3 - baseline-user [date] "GET /ok HTTP/1.1" 200 1\n'
+                '192.0.2.4 - - [date] "GET /old HTTP/1.1" 404 0\n',
+                encoding='utf8')
+            with patch('desktop.filedialog.askopenfilename',
+                       return_value=str(access_baseline)):
+                access_comparison = access.compare()
+            root.update()
+            access_comparison_details = access_comparison.details.get('1.0', 'end')
+            access_report = json.loads(access_comparison_details)
+            self.assertTrue(access_report['changed'])
+            self.assertEqual(access_report['status_deltas']['2xx'], 0)
+            self.assertEqual(access_report['status_deltas']['4xx'], -1)
+            self.assertEqual(access_report['status_deltas']['5xx'], 1)
+            self.assertEqual(access_report['status_deltas']['unknown'], 2)
+            self.assertNotIn('baseline-user', access_comparison_details)
+            self.assertNotIn('/secret', access_comparison_details)
+            self.assertNotIn(str(access_baseline), access_comparison_details)
+            access_comparison_target = folder / 'access-comparison.json'
+            access_comparison.checksum.set(True)
+            with patch('desktop.filedialog.asksaveasfilename',
+                       return_value=str(access_comparison_target)):
+                access_comparison.export_button.invoke()
+            self.assertEqual(
+                json.loads(access_comparison_target.read_text('utf8')),
+                access_report)
+            self.assertTrue(
+                Path(str(access_comparison_target) + '.sha256').is_file())
             baseline = folder / 'baseline.log'
             baseline.write_text('INFO baseline\nWARNING old warning\n', encoding='utf8')
             with patch('desktop.filedialog.askopenfilename', return_value=str(baseline)):
@@ -326,6 +355,16 @@ class Window(unittest.TestCase):
                 error.assert_called_once()
                 self.assertIn('changed since review', error.call_args.args[1])
             self.assertFalse(changed_access.exists())
+            changed_access_comparison = folder / 'changed-access-comparison.json'
+            with patch('desktop.filedialog.asksaveasfilename',
+                       return_value=str(changed_access_comparison)), \
+                    patch('desktop.messagebox.showerror') as error:
+                access_comparison.export_button.invoke()
+                error.assert_called_once()
+                self.assertIn(
+                    'Current access log changed since review',
+                    error.call_args.args[1])
+            self.assertFalse(changed_access_comparison.exists())
             generate.assert_not_called()
 
     def test_png_preview(self):

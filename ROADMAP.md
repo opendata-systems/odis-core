@@ -305,3 +305,7 @@ The offline CLI compares an approved baseline and current HTTP access log using 
 ## 0.41.1 · Machine-readable HTTP access regression check
 
 The comparison CLI exits with status 2 when the `5xx` increase exceeds an explicit non-negative allowance or, when selected, the `4xx` increase exceeds its separate allowance. Status 0 means configured increases pass and 1 means invalid input or runtime failure; known baseline errors alone do not trigger attention and no request data, incident verdict, scheduler or notebook is created.
+
+## 0.41.2 · Desktop HTTP access comparison review
+
+The local HTTP access-summary window explicitly selects a baseline and opens the same content-free response-class comparison. Protected export is bound to both displayed source digests and is refused if either access log changes, with optional checksum output and no address, identity, request, URL, path, background read or model call.

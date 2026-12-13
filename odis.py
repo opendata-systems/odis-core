@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs, watch)
 from modules.adapters import generate
 
-VERSION = '0.53.0'
+VERSION = '0.54.0'
 
 
 def connect(home):

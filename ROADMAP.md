@@ -413,3 +413,7 @@ The local log-watch CLI streams per-poll counts for severity, HTTP, authenticati
 ## 0.53.0 · Local watch thresholds
 
 Repeated --max options flag per-poll counter increases above explicit limits. Finite runs remember earlier alerts and --stop-on-alert can exit immediately with status 2. Local output only.
+
+## 0.54.0 · Desktop log watch
+
+The desktop watches a selected plain log only after explicit start, with optional per-poll limits. A worker handles each bounded read. The window keeps 100 rows in memory and cancels future polls on stop or close.

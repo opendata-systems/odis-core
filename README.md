@@ -933,3 +933,9 @@ python3 odis.py log-watch ./access.log --kind access --max 5xx=2 --stop-on-alert
 Choose counter names from the selected summary (for example `failed` for auth or `block` for firewall). Supply each once with up to ten decimal digits. Each poll adds an `exceeded` array listing counters strictly above their limits. Equality passes. Counts reset every poll and apply to the batch read, so a backlog can split events across polls. These signals need operator review. No notification leaves the terminal.
 
 With `--stop-on-alert` the first alert exits 2. Otherwise a finite run exits 2 if any poll exceeded a limit, or 0 if all passed. Errors exit 1 and Ctrl+C exits 130. With no limits the original JSON is unchanged.
+
+## 0.54.0 · Watch a log in the desktop app
+
+Run `python3 desktop.py` and open **Watch log…**. Select a kind and optionally enter limits separated by spaces such as `critical=0 error=3`. Click **Choose file & start…** and select an uncompressed local file. Once the first row appears, new complete lines are counted every two seconds. A highlighted row identifies the counters over limit. The UTC time is the poll time.
+
+The window keeps the latest 100 polls in memory. **Stop** keeps the table visible. Starting again clears the table and starts at the current end. Stopping or closing cancels future polls and discards any in-flight result. The watch saves no rows and makes no model or network requests.

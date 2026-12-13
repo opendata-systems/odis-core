@@ -27,12 +27,17 @@ class Watch:
         self.skip_partial = False
         self.from_start = from_start
 
-    def poll(self):
+    def poll(self, limits=None):
         try:
             with os.fdopen(logs.open_log(self.path), 'rb', buffering=0) as stream:
-                return self._read(stream)
+                report = self._read(stream)
         except OSError:
             raise ValueError('Cannot read log file') from None
+        if limits:
+            counts = report[self.field]
+            report['exceeded'] = [name for name, limit in limits.items()
+                                  if counts[name] > limit]
+        return report
 
     def _read(self, stream):
         metadata = os.fstat(stream.fileno())
@@ -105,12 +110,7 @@ def reports(path, kind, from_start, interval, polls, limits=None):
         raise ValueError('Use an interval of 1–3600 seconds and a positive poll count')
     source = Watch(path, kind, from_start)
     while True:
-        report = source.poll()
-        if limits:
-            counts = report[source.field]
-            report['exceeded'] = [name for name, limit in limits.items()
-                                  if counts[name] > limit]
-        yield report
+        yield source.poll(limits)
         if polls is not None:
             polls -= 1
             if not polls:

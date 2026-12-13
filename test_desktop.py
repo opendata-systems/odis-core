@@ -8,6 +8,77 @@ from unittest.mock import patch
 
 @unittest.skipUnless(os.getenv('ODIS_GUI_TEST') == '1', 'Requires Tk and display')
 class Window(unittest.TestCase):
+    def test_foreground_watch_is_explicit_bounded_and_stoppable(self):
+        import desktop
+
+        root = desktop.tk.Tk()
+        self.addCleanup(root.destroy)
+        with tempfile.TemporaryDirectory() as tmp, patch('odis.generate') as model:
+            home = Path(tmp)
+            source = home / 'private.log'
+            source.write_bytes(b'{"status":500}\n')
+            view = desktop.Review(root, home)
+            window = view.watch_log()
+            self.assertIsNone(window.source)
+            with patch('desktop.filedialog.askopenfilename', return_value='') as pick:
+                window.limits.insert(0, 'private=1')
+                window.start_button.invoke()
+                pick.assert_not_called()
+                window.kind.set('access')
+                window.hint(True)
+                window.limits.insert(0, '5xx=0')
+                window.start_button.invoke()
+                self.assertIsNone(window.timer)
+                pick.return_value = str(source)
+                window.start_button.invoke()
+
+            def receive():
+                window.after_cancel(window.timer)
+                report = window.results.get(timeout=5)
+                window.results.put(report)
+                window._receive()
+
+            receive()
+            first = window.table.get_children()[0]
+            self.assertEqual(window.table.item(first, 'values')[2], '0')
+            self.assertTrue(window.kind.instate(['disabled']))
+            with source.open('ab') as stream:
+                stream.write(b'{"status":503,"message":"private"}\n')
+            window.after_cancel(window.timer)
+            window._poll()
+            receive()
+            latest = window.table.get_children()[0]
+            values = window.table.item(latest, 'values')
+            self.assertEqual(values[2:5], ('1', '5xx=1', '5xx'))
+            self.assertNotIn('private', str(values))
+            self.assertEqual(window.alerts, 1)
+            for i in range(100):
+                window.after_cancel(window.timer)
+                window.results.put({'event': 'update', 'lines': 0, 'statuses': {},
+                                    'backlog_bytes': 0})
+                window._receive()
+            self.assertEqual(len(window.table.get_children()), 100)
+            window.stop_button.invoke()
+            self.assertIsNone(window.timer)
+            self.assertIsNone(window.source)
+            self.assertTrue(window.kind.instate(['readonly']))
+            with patch('desktop.filedialog.askopenfilename', return_value=str(source)):
+                window.start_button.invoke()
+                receive()
+                self.assertEqual(len(window.table.get_children()), 1)
+                self.assertEqual(window.alerts, 0)
+                window.stop()
+                source.unlink()
+                window.start_button.invoke()
+                receive()
+                self.assertIsNone(window.source)
+                self.assertNotIn('private', window.status.cget('text'))
+                source.touch()
+                window.start_button.invoke()
+                window.destroy()
+                self.assertIsNone(window.timer)
+            model.assert_not_called()
+
     def test_local_asset_dashboard(self):
         import desktop
         import json

@@ -6,12 +6,15 @@ import io
 import json
 import sqlite3
 from pathlib import Path
+from queue import Empty, Queue
+from threading import Thread
+import time
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 from tkinter.scrolledtext import ScrolledText
 
 import odis
-from modules import adapters
+from modules import adapters, logs, watch
 from modules.ollama import check_model
 
 
@@ -1039,6 +1042,131 @@ class LogSummaryWindow(tk.Toplevel):
             self, self.command, self.source, json.loads(result))
 
 
+def _read_watch(source, limits, results):
+    """One bounded read. Never touch Tk or forward raw exception details."""
+    try:
+        report = source.poll(limits)
+    except Exception:
+        report = None
+    results.put(report)
+
+
+class WatchWindow(tk.Toplevel):
+    """Poll only while this window has an explicitly started watch."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.title('ODIS · Watch local log')
+        self.minsize(760, 340)
+        self.source = self.timer = self.results = None
+        self.alerts = 0
+        controls = ttk.Frame(self, padding=10)
+        controls.pack(fill='x')
+        self.kind = ttk.Combobox(controls, values=tuple(logs.KINDS), state='readonly', width=12)
+        self.kind.current(0)
+        self.kind.pack(side='left')
+        self.kind.bind('<<ComboboxSelected>>', self.hint)
+        ttk.Label(controls, text='Limits per poll (optional)').pack(side='left', padx=8)
+        self.limits = ttk.Entry(controls, width=22)
+        self.limits.pack(side='left', fill='x', expand=True)
+        self.start_button = ttk.Button(controls, text='Choose file & start…', command=self.start)
+        self.start_button.pack(side='left', padx=8)
+        self.stop_button = ttk.Button(controls, text='Stop', command=self.stop, state='disabled')
+        self.stop_button.pack(side='left')
+        self.instructions = ttk.Label(self)
+        self.instructions.pack(anchor='w', padx=10)
+        self.hint()
+        self.status = ttk.Label(self, text='New lines only · Every 2 seconds · Last 100 polls')
+        self.status.pack(side='bottom', anchor='w', padx=10, pady=8)
+        body = ttk.Frame(self, padding=10)
+        body.pack(fill='both', expand=True)
+        columns = [('time', 'UTC', 75), ('event', 'Event', 85), ('lines', 'Lines', 60),
+                   ('counts', 'Nonzero counts', 260), ('alerts', 'Exceeded', 145),
+                   ('backlog', 'Bytes left', 85)]
+        self.table = ttk.Treeview(body, columns=[c[0] for c in columns], show='headings')
+        for key, label, width in columns:
+            self.table.heading(key, text=label)
+            self.table.column(key, width=width)
+        self.table.tag_configure('alert', foreground='#992300', background='#fff0dc')
+        scroll = ttk.Scrollbar(body, command=self.table.yview)
+        scroll.pack(side='right', fill='y')
+        self.table.configure(yscrollcommand=scroll.set)
+        self.table.pack(fill='both', expand=True)
+
+    def hint(self, event=None):
+        labels = logs.KINDS[self.kind.get()][1]
+        self.instructions.configure(text=f'Example: {labels[0]}=0 {labels[1]}=3   ·   '
+                                    + ', '.join(labels))
+        if event is not None:
+            self.limits.delete(0, 'end')
+
+    def start(self):
+        if self.source is not None:
+            return
+        kind = self.kind.get()
+        try:
+            limits = watch.parse_limits(kind, self.limits.get().split())
+        except ValueError:
+            self.status.configure(text='Check the counter names and limits above.')
+            return
+        path = filedialog.askopenfilename(parent=self, title='Choose an uncompressed local log')
+        if not path:
+            return
+        self.source = watch.Watch(path, kind)
+        self.active_limits = limits
+        self.alerts = 0
+        self.table.delete(*self.table.get_children())
+        self.status.configure(text='Starting at the end of the file…')
+        for widget in (self.start_button, self.kind, self.limits):
+            widget.configure(state='disabled')
+        self.stop_button.configure(state='normal')
+        self._poll()
+
+    def _poll(self):
+        self.results = Queue(maxsize=1)
+        Thread(target=_read_watch, args=(self.source, self.active_limits, self.results),
+               daemon=True).start()
+        self.timer = self.after(50, self._receive)
+
+    def _receive(self):
+        try:
+            report = self.results.get_nowait()
+        except Empty:
+            self.timer = self.after(50, self._receive)
+            return
+        self.timer = None
+        if report is None:
+            self.stop()
+            self.status.configure(text='Stopped · Check file access, format and line length.')
+            return
+        exceeded = report.get('exceeded', [])
+        counts = ', '.join(f'{k}={v}' for k, v in report[self.source.field].items() if v)
+        self.alerts += bool(exceeded)
+        self.table.insert('', 0, tags=('alert',) if exceeded else (),
+                          values=(time.strftime('%H:%M:%S', time.gmtime()), report['event'],
+                                  report['lines'], counts or '—', ', '.join(exceeded) or '—',
+                                  report['backlog_bytes']))
+        rows = self.table.get_children()
+        if len(rows) > 100:
+            self.table.delete(rows[-1])
+        self.status.configure(text=f'Watching · Every 2 seconds · Polls over limit: {self.alerts}')
+        self.timer = self.after(2000, self._poll)
+
+    def stop(self):
+        if self.timer is not None:
+            self.after_cancel(self.timer)
+        self.source = self.timer = self.results = None
+        self.start_button.configure(state='normal')
+        self.stop_button.configure(state='disabled')
+        self.kind.configure(state='readonly')
+        self.limits.configure(state='normal')
+        self.status.configure(text=f'Stopped · Polls over limit: {self.alerts}')
+
+    def destroy(self):
+        self.stop()
+        super().destroy()
+
+
 class Review:
     def __init__(self, root, home):
         self.home = home
@@ -1046,8 +1174,12 @@ class Review:
         root.geometry('960x620')
         root.minsize(740, 440)
         root.configure(bg='#101b2b')
-        tk.Label(root, text='ODIS    /    Research notebook', font=('TkDefaultFont', 16, 'bold'),
-                 bg='#101b2b', fg='white', padx=20, pady=16).pack(anchor='w')
+        header = tk.Frame(root, bg='#101b2b')
+        header.pack(fill='x')
+        tk.Label(header, text='ODIS    /    Research notebook', font=('TkDefaultFont', 16, 'bold'),
+                 bg='#101b2b', fg='white', padx=20, pady=16).pack(side='left')
+        tk.Label(header, text='Local review only · No model requests', bg='#101b2b',
+                 fg='#e3efff', padx=20).pack(side='right')
         panel = ttk.Frame(root, padding=16)
         panel.pack(fill='both', expand=True)
         panel.columnconfigure(0, weight=2)
@@ -1056,11 +1188,10 @@ class Review:
         bar = ttk.Frame(panel)
         bar.grid(row=0, columnspan=2, sticky='ew', pady=(0, 12))
         for label, callback in [('Import file', self.pick), ('Preview PNG', self.image),
-                                ('Log summary…', self.log_summary),
+                                ('Log summary…', self.log_summary), ('Watch log…', self.watch_log),
                                 ('Verify export…', self.verify_export), ('Refresh', self.refresh),
                                 ('History', self.history), ('Assets', self.assets)]:
             ttk.Button(bar, text=label, command=callback).pack(side='left', padx=3)
-        ttk.Label(bar, text='Local review only · No model requests').pack(side='right')
         self.notes = tk.Listbox(panel, selectmode='multiple', exportselection=False,
                                 width=32, relief='flat', selectbackground='#1163bb')
         self.notes.grid(row=1, column=0, sticky='nsew', padx=(0, 12))
@@ -1134,6 +1265,9 @@ class Review:
             result = self.command('verify-export', path)
             if result:
                 self.show(result)
+
+    def watch_log(self):
+        return WatchWindow(self.output.winfo_toplevel())
 
     def log_summary(self):
         path = filedialog.askopenfilename(parent=self.output.winfo_toplevel(),

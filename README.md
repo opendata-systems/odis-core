@@ -1,5 +1,5 @@
 # ODIS Core
-**OpenData Intelligence System** · 0.13.1 · [Русский](README.ru.md)
+**OpenData Intelligence System** · 0.14.0 · [Русский](README.ru.md)
 
 A small local notebook for exploring how much context an AI assistant needs. Choose a note, inspect it offline, then decide whether a local model may read it.
 
@@ -220,3 +220,24 @@ Verify that the server and model are local before sending confidential data. A l
 ## 0.13.1 · Adapter review in the desktop
 
 The desktop plan form has an **Adapter** selector and includes the choice in the saved preview. History displays each recorded run's adapter. PNG question review requires Ollama and reports an error if `openai-local` is selected. The desktop continues to review requests without sending them.
+
+## 0.14.0 · Authenticated local status API
+
+Generate a temporary bearer token in the current shell and start the service. The value is not written to the notebook.
+
+```sh
+ODIS_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export ODIS_API_TOKEN
+python3 odis.py serve --port 8765
+```
+
+From the same computer, check health or authenticated metadata.
+
+```sh
+curl http://127.0.0.1:8765/health
+curl -H "Authorization: Bearer $ODIS_API_TOKEN" http://127.0.0.1:8765/v1/status
+```
+
+The service binds only to `127.0.0.1`. `/health` returns status and version. `/v1/status` returns counts for notes, plans and runs plus the latest run time. It never returns note text, prompts, model names or responses. POST, PUT, PATCH and DELETE are rejected. Responses disable caching and the built-in access log is silent, so the authorization header is not logged by ODIS.
+
+Use a 32–256 character printable ASCII token supplied through a protected environment. Do not put it in a URL, commit it or reuse it elsewhere. This prototype has no TLS, users, remote access or rate limiting. Keep it on loopback; network exposure requires a separately reviewed authentication and transport design.

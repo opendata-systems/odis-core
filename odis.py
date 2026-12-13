@@ -8,10 +8,10 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from modules import REGISTRY, documents, plans, history, coordinator, images, adapters
+from modules import REGISTRY, documents, plans, history, coordinator, images, adapters, api
 from modules.adapters import generate
 
-VERSION = '0.13.1'
+VERSION = '0.14.0'
 
 
 def connect(home):
@@ -86,6 +86,8 @@ def main(argv=None):
     p.add_argument('--version', action='version', version=VERSION)
     p.add_argument('--home', type=Path, default=Path(os.getenv('ODIS_HOME', '~/.odis')).expanduser())
     sub = p.add_subparsers(dest='action', required=True)
+    server = sub.add_parser('serve', help='Run the authenticated read-only loopback API')
+    server.add_argument('--port', type=int, default=8765)
     sub.add_parser('image-preview', help='Inspect a PNG offline').add_argument('path', type=Path)
     vision = sub.add_parser('vision', help='Review one PNG and question before local inference',
                             allow_abbrev=False)
@@ -147,6 +149,18 @@ def main(argv=None):
     ask.add_argument('--adapter', choices=adapters.NAMES, default='ollama')
     ask.add_argument('--allow-local', action='store_true')
     args = p.parse_args(argv)
+    if args.action == 'serve':
+        token = os.getenv('ODIS_API_TOKEN', '')
+        try:
+            api.validate_port(args.port)
+            api.validate_token(token)
+            with closing(connect(args.home)) as db:
+                db.commit()
+            api.serve(args.home / 'memory.sqlite3', args.port, token, VERSION)
+            return 0
+        except (ValueError, OSError, sqlite3.Error) as exc:
+            print(exc, file=sys.stderr)
+            return 1
     if args.action == 'verify-export':
         try:
             print(history.verify_export(args.path))

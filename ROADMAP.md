@@ -97,3 +97,7 @@ Reviewed plans and single-note questions can select Ollama or a fixed-loopback O
 ## 0.13.1 · Desktop adapter review
 
 The desktop plan form selects and displays the text adapter before saving a review. History shows the adapter for recorded runs. PNG question review explicitly requires Ollama to avoid implying unsupported OpenAI-compatible vision transport.
+
+## 0.14.0 · Authenticated local status API
+
+A long-running standard-library HTTP service binds only to 127.0.0.1. Health is content-free. Authenticated status reports version and notebook row counts without notes, prompts, models or responses. The bearer token comes from the environment, is never stored, and is required before the notebook is created. All mutation methods are rejected.

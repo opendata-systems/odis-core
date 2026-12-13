@@ -266,6 +266,7 @@ class HeartbeatHistoryWindow(tk.Toplevel):
         self.command = command
         self.asset_id = asset_id
         self.cursors = []
+        self.loaded_summary_threshold = None
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
         nav = ttk.Frame(self, padding=10)
@@ -301,6 +302,9 @@ class HeartbeatHistoryWindow(tk.Toplevel):
         self.summary_button = ttk.Button(actions, text='Refresh summary',
                                          command=self.refresh_summary)
         self.summary_button.pack(side='left')
+        self.summary_export_button = ttk.Button(actions, text='Export summary…',
+                                                command=self.export_summary)
+        self.summary_export_button.pack(side='left', padx=6)
         self.export_button = ttk.Button(actions, text='Export full timeline…',
                                         command=self.export)
         self.export_button.pack(side='right')
@@ -392,7 +396,27 @@ class HeartbeatHistoryWindow(tk.Toplevel):
         self.summary.configure(
             text=(f"Coverage · {row['heartbeat_count']} events · {row['gap_count']} gaps over "
                   f"{threshold}s · longest {longest} · first {first} · latest {latest}"))
+        self.loaded_summary_threshold = threshold
         return row
+
+    def export_summary(self):
+        threshold = self._gap_threshold()
+        if threshold is None:
+            return
+        if threshold != self.loaded_summary_threshold:
+            messagebox.showerror(
+                'ODIS', 'Refresh summary after changing the threshold before export', parent=self)
+            return
+        path = filedialog.asksaveasfilename(parent=self, title='Choose a new file',
+                                            defaultextension='.json',
+                                            filetypes=[('JSON', '*.json')])
+        if not path:
+            return
+        extra = ['--checksum'] if self.checksum.get() else []
+        result = self.command('asset-heartbeat-summary-export', str(self.asset_id),
+                              '--output', path, '--longer-than', str(threshold), *extra)
+        if result:
+            self.status.configure(text=result)
 
 
 class AssetsWindow(tk.Toplevel):

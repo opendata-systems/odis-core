@@ -442,3 +442,7 @@ python3 odis.py verify-export ./asset-1-summary.json
 ```
 
 The JSON contains the same asset ID, explicit threshold, event count and bounds, gap count and longest positive interval. It excludes the asset name, credentials, receipt hashes and model output. JSON and sidecar use mode `0600` on POSIX, existing destinations are not replaced, and a sidecar collision rolls back the new JSON. Verification detects later changes but does not authenticate who created the summary.
+
+## 0.25.1 · Desktop heartbeat summary export
+
+In the heartbeat history window, choose **Refresh summary** for the current **Gap over (seconds)** value, optionally enable **Write .sha256 sidecar**, then choose **Export summary…**. Export is refused until a summary has been loaded and whenever the threshold has changed since that refresh. The protected CLI path writes the complete current summary, independently of the visible timeline page; it remains a review aid rather than an incident verdict and can be checked offline with **Verify export…**.

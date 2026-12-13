@@ -95,6 +95,31 @@ class Window(unittest.TestCase):
             self.assertIn('1 gaps over 300s', events.summary.cget('text'))
             self.assertIn('longest 601s', events.summary.cget('text'))
             self.assertNotIn('server-1', events.summary.cget('text'))
+            summary = home / 'heartbeat-summary.json'
+            events.checksum.set(True)
+            with patch('desktop.filedialog.asksaveasfilename', return_value=str(summary)):
+                events.summary_export_button.invoke()
+            exported_summary = json.loads(summary.read_text('utf8'))
+            self.assertEqual(exported_summary['asset'], 1)
+            self.assertEqual(exported_summary['longer_than'], 300)
+            self.assertEqual(exported_summary['heartbeat_count'], 27)
+            self.assertEqual(exported_summary['gap_count'], 1)
+            self.assertEqual(exported_summary['longest_gap_seconds'], 601)
+            self.assertNotIn('server-1', json.dumps(exported_summary))
+            self.assertNotIn('token', json.dumps(exported_summary))
+            self.assertTrue(Path(str(summary) + '.sha256').is_file())
+            with patch('desktop.filedialog.askopenfilename', return_value=str(summary)):
+                view.verify_export()
+            self.assertEqual(view.output.get('1.0', 'end').strip(),
+                             'Export checksum verified')
+            events.gap_threshold.set('60')
+            with patch('desktop.messagebox.showerror') as error, \
+                    patch('desktop.filedialog.asksaveasfilename') as dialog:
+                events.summary_export_button.invoke()
+                error.assert_called_once()
+                self.assertIn('Refresh summary', error.call_args.args[1])
+                dialog.assert_not_called()
+            events.gap_threshold.set('300')
             gaps = events.open_gaps()
             root.update()
             self.assertEqual(gaps.table.get_children(), ('15',))

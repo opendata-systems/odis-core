@@ -189,3 +189,7 @@ The local heartbeat window loads the same coverage summary only after an explici
 ## 0.25.0 · Verifiable heartbeat summary export
 
 The CLI writes one asset's thresholded coverage summary to a new mode-0600 JSON file with an optional SHA-256 sidecar. The atomic no-overwrite export records only the asset ID, explicit threshold and derived heartbeat metadata, excludes names and credentials, and leaves the database unchanged.
+
+## 0.25.1 · Desktop heartbeat summary export
+
+The local heartbeat window exports the complete coverage summary only after an explicit refresh at the same threshold. The action uses the protected CLI path, optionally writes a SHA-256 sidecar, rejects a changed or unreviewed threshold, and exposes no names, credentials or model output.

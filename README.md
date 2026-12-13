@@ -526,3 +526,7 @@ python3 odis.py verify-export ./asset-attention.json
 ```
 
 The export retains only the explicit threshold, IDs and `stale` or `never` states. JSON and sidecar use mode `0600` on POSIX, existing destinations are never replaced, and a sidecar conflict removes the newly linked JSON. Offline verification detects later changes but does not authenticate the exporter.
+
+## 0.30.2 · Desktop fleet attention export
+
+In the **Assets** window, refresh at the intended stale threshold, optionally enable **Write .sha256 sidecar**, then choose **Export attention…**. The action is refused after the threshold changes until another explicit refresh. It always exports the complete minimal attention queue through the protected CLI path, regardless of the visible state filter, and can be checked offline with **Verify export…**.

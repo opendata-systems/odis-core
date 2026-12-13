@@ -425,7 +425,7 @@ class AssetsWindow(tk.Toplevel):
     def __init__(self, parent, command):
         super().__init__(parent)
         self.title('ODIS · Local assets')
-        self.minsize(760, 320)
+        self.minsize(920, 320)
         self.command = command
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
@@ -468,6 +468,9 @@ class AssetsWindow(tk.Toplevel):
         self.summary_export_button = ttk.Button(actions, text='Export summary…',
                                                 command=self.export_summary)
         self.summary_export_button.pack(side='right', padx=8)
+        self.attention_export_button = ttk.Button(actions, text='Export attention…',
+                                                  command=self.export_attention)
+        self.attention_export_button.pack(side='right')
         self.history_button = ttk.Button(actions, text='Heartbeat history…',
                                          command=self.open_history)
         self.history_button.pack(side='right', padx=8)
@@ -537,6 +540,26 @@ class AssetsWindow(tk.Toplevel):
             return
         extra = ['--checksum'] if self.checksum.get() else []
         result = self.command('asset-summary-export', '--output', path,
+                              '--stale-after', str(seconds), *extra)
+        if result:
+            self.status.configure(text=result)
+
+    def export_attention(self):
+        seconds = self._seconds()
+        if seconds is None:
+            return
+        if seconds != self.loaded_threshold:
+            messagebox.showerror('ODIS',
+                                 'Refresh after changing the threshold before export',
+                                 parent=self)
+            return
+        path = filedialog.asksaveasfilename(parent=self, title='Choose a new file',
+                                            defaultextension='.json',
+                                            filetypes=[('JSON', '*.json')])
+        if not path:
+            return
+        extra = ['--checksum'] if self.checksum.get() else []
+        result = self.command('asset-attention-export', '--output', path,
                               '--stale-after', str(seconds), *extra)
         if result:
             self.status.configure(text=result)

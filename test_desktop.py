@@ -70,12 +70,37 @@ class Window(unittest.TestCase):
                 view.verify_export()
             self.assertEqual(view.output.get('1.0', 'end').strip(),
                              'Export checksum verified')
+            window.state.set('stale')
+            window.filter.event_generate('<<ComboboxSelected>>')
+            root.update()
+            attention = home / 'fleet-attention.json'
+            with patch('desktop.filedialog.asksaveasfilename',
+                       return_value=str(attention)):
+                window.attention_export_button.invoke()
+            exported_attention = json.loads(attention.read_text('utf8'))
+            self.assertEqual(exported_attention, {
+                'stale_after': 300,
+                'attention': [{'id': 1, 'state': 'stale'},
+                              {'id': 2, 'state': 'never'}],
+            })
+            self.assertNotIn('server-', json.dumps(exported_attention))
+            self.assertNotIn('received', json.dumps(exported_attention))
+            self.assertNotIn('token', json.dumps(exported_attention))
+            self.assertTrue(Path(str(attention) + '.sha256').is_file())
+            with patch('desktop.filedialog.askopenfilename', return_value=str(attention)):
+                view.verify_export()
+            self.assertEqual(view.output.get('1.0', 'end').strip(),
+                             'Export checksum verified')
+            window.state.set('all')
+            window.filter.event_generate('<<ComboboxSelected>>')
+            root.update()
             window.threshold.set('60')
             with patch('desktop.messagebox.showerror') as error, \
                     patch('desktop.filedialog.asksaveasfilename') as dialog:
                 window.export_button.invoke()
                 window.summary_export_button.invoke()
-                self.assertEqual(error.call_count, 2)
+                window.attention_export_button.invoke()
+                self.assertEqual(error.call_count, 3)
                 self.assertTrue(all('Refresh' in call.args[1]
                                     for call in error.call_args_list))
                 dialog.assert_not_called()

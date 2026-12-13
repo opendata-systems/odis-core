@@ -225,3 +225,7 @@ The local CLI lists only the IDs and derived states of stale and never-seen asse
 ## 0.30.1 · Verifiable fleet attention export
 
 The CLI writes the complete minimal attention queue to a new mode-0600 JSON file with an optional SHA-256 sidecar. Atomic no-overwrite publication includes only the explicit threshold, IDs and stale or never-seen states, rolls back on sidecar conflicts and changes no asset or heartbeat rows.
+
+## 0.30.2 · Desktop fleet attention export
+
+The local asset dashboard exports the complete minimal attention queue only when its threshold matches the last explicit refresh. The manual action uses the protected CLI path, optionally creates a SHA-256 sidecar, ignores display filters and exposes no asset names, heartbeat timestamps or credentials.

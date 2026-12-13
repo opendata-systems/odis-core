@@ -148,17 +148,33 @@ class LogSummary(unittest.TestCase):
                 b'{"PRIORITY":"6","MESSAGE":"ERROR text"}\n'
                 b'{"PRIORITY":7,"MESSAGE":"WARNING text"}\n'
                 b'{"PRIORITY":"8","MESSAGE":"ERROR fallback"}\n'
+                b'{"PRIORITY":8,"MESSAGE":"ERROR fallback"}\n'
+                b'{"PRIORITY":-1,"MESSAGE":"INFO fallback"}\n'
                 b'{"PRIORITY":true,"MESSAGE":"INFO fallback"}\n')
             path.write_bytes(content)
             output = self.cli(folder / 'unused', 'log-summary', path)
             result = json.loads(output)
             self.assertEqual(result['levels'], {
-                'critical': 1, 'error': 2, 'warning': 1,
-                'info': 2, 'debug': 1, 'unknown': 0,
+                'critical': 1, 'error': 3, 'warning': 1,
+                'info': 3, 'debug': 1, 'unknown': 0,
             })
             self.assertNotIn('private-user', output)
             self.assertNotIn('private-token', output)
             self.assertNotIn(str(path), output)
+
+    def test_malformed_records_do_not_interrupt_summaries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'private.log'
+            path.write_bytes(b'{"nested":' + b'[' * 3000 + b'\n'
+                             b'{"MESSAGE":"\\ud800 private"}\nINFO next\n')
+            for command in ('log-summary', 'auth-log-summary', 'access-log-summary',
+                            'firewall-log-summary'):
+                output = self.cli(Path(tmp) / 'unused', command, path)
+                self.assertEqual(json.loads(output)['lines'], 3)
+                self.assertNotIn('private', output)
+            path.write_bytes(b'\x1f\x8b\x08' + bytes(7) + b'\x07' + bytes(8))
+            self.assertEqual(self.cli(Path(tmp) / 'unused', 'log-summary', path, code=1),
+                             'Cannot decompress log file\n')
 
     def test_auth_summary_counts_outcomes_without_identity_or_message(self):
         with tempfile.TemporaryDirectory() as tmp:

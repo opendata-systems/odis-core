@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import stat
 import tempfile
+import zlib
 
 
 MAX_BYTES = 1024 * 1024 * 1024
@@ -52,7 +53,7 @@ def _normalize_level(value):
 
 def _priority_level(value):
     """Normalize a journald PRIORITY value without accepting booleans."""
-    if isinstance(value, int) and not isinstance(value, bool):
+    if isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 7:
         priority = value
     elif isinstance(value, str) and re.fullmatch(r'[0-7]', value):
         priority = int(value)
@@ -69,14 +70,19 @@ def _priority_level(value):
     return 'debug'
 
 
-def _structured_level(line):
+def _json_record(line):
     if not line.lstrip().startswith(b'{'):
         return None
     try:
         record = json.loads(line)
-    except (UnicodeDecodeError, ValueError):
+    except (ValueError, RecursionError):
         return None
-    if not isinstance(record, dict):
+    return record if isinstance(record, dict) else None
+
+
+def _structured_level(line):
+    record = _json_record(line)
+    if record is None:
         return None
     candidates = [record.get('level'), record.get('severity'), record.get('log.level')]
     nested = record.get('log')
@@ -140,7 +146,7 @@ def _scan(path, max_bytes, consume):
     """Stream stable non-empty lines into a content-free counter callback."""
     if not 1 <= max_bytes <= MAX_BYTES:
         raise ValueError(f'Log byte limit must be 1–{MAX_BYTES}')
-    flags = os.O_RDONLY
+    flags = os.O_RDONLY | getattr(os, 'O_NONBLOCK', 0)
     if hasattr(os, 'O_NOFOLLOW'):
         flags |= os.O_NOFOLLOW
     try:
@@ -190,6 +196,8 @@ def _scan(path, max_bytes, consume):
             if compressed:
                 for chunk in iter(lambda: stream.read(CHUNK_BYTES), b''):
                     total += len(chunk)
+                    if total > max_bytes:
+                        raise ValueError('Log file exceeds the configured byte limit')
                     digest.update(chunk)
                 if _fingerprint(os.fstat(stream.fileno())) != fingerprint:
                     raise ValueError('Log file changed during read')
@@ -198,7 +206,7 @@ def _scan(path, max_bytes, consume):
                     with gzip.GzipFile(fileobj=stream, mode='rb') as decoded:
                         for chunk in iter(lambda: decoded.read(CHUNK_BYTES), b''):
                             decode(chunk, True)
-                except (EOFError, OSError):
+                except (EOFError, OSError, zlib.error):
                     raise ValueError('Cannot decompress log file') from None
             else:
                 for chunk in iter(lambda: stream.read(CHUNK_BYTES), b''):
@@ -240,28 +248,24 @@ def summarize(path, max_bytes=MAX_BYTES):
 
 
 def _status_code(line):
-    if line.lstrip().startswith(b'{'):
-        try:
-            record = json.loads(line)
-        except (UnicodeDecodeError, ValueError):
-            record = None
-        if isinstance(record, dict):
-            candidates = [record.get('status'), record.get('status_code'),
-                          record.get('http.status_code')]
-            http = record.get('http')
-            if isinstance(http, dict):
-                response = http.get('response')
-                if isinstance(response, dict):
-                    candidates.append(response.get('status_code'))
-            for candidate in candidates:
-                if isinstance(candidate, int) and not isinstance(candidate, bool):
-                    code = candidate
-                elif isinstance(candidate, str) and re.fullmatch(r'[1-5][0-9]{2}', candidate):
-                    code = int(candidate)
-                else:
-                    continue
-                if 100 <= code <= 599:
-                    return code
+    record = _json_record(line)
+    if record is not None:
+        candidates = [record.get('status'), record.get('status_code'),
+                      record.get('http.status_code')]
+        http = record.get('http')
+        if isinstance(http, dict):
+            response = http.get('response')
+            if isinstance(response, dict):
+                candidates.append(response.get('status_code'))
+        for candidate in candidates:
+            if isinstance(candidate, int) and not isinstance(candidate, bool):
+                code = candidate
+            elif isinstance(candidate, str) and re.fullmatch(r'[1-5][0-9]{2}', candidate):
+                code = int(candidate)
+            else:
+                continue
+            if 100 <= code <= 599:
+                return code
     match = ACCESS_STATUS_PATTERN.match(line)
     return int(match.group(1)) if match is not None else None
 
@@ -279,14 +283,7 @@ def access_summary(path, max_bytes=MAX_BYTES):
 
 
 def _auth_event(line):
-    message = line
-    if line.lstrip().startswith(b'{'):
-        try:
-            record = json.loads(line)
-        except (UnicodeDecodeError, ValueError):
-            record = None
-        if isinstance(record, dict) and isinstance(record.get('MESSAGE'), str):
-            message = record['MESSAGE'].encode('utf-8')
+    message = _structured_message(line)
     if AUTH_INVALID_PATTERN.search(message):
         return 'invalid_user'
     if AUTH_ACCEPTED_PATTERN.search(message):
@@ -309,14 +306,9 @@ def auth_summary(path, max_bytes=MAX_BYTES):
 
 
 def _structured_message(line):
-    if not line.lstrip().startswith(b'{'):
-        return line
-    try:
-        record = json.loads(line)
-    except (UnicodeDecodeError, ValueError):
-        return line
-    if isinstance(record, dict) and isinstance(record.get('MESSAGE'), str):
-        return record['MESSAGE'].encode('utf-8')
+    record = _json_record(line)
+    if record is not None and isinstance(record.get('MESSAGE'), str):
+        return record['MESSAGE'].encode('utf-8', errors='replace')
     return line
 
 

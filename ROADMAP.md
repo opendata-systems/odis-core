@@ -401,3 +401,7 @@ The strict opt-in 2/2 release check accepts separate explicit registered adapter
 ## 0.51.2 · Strict OpenAI-compatible completion contract
 
 The fixed OpenAI-compatible transport accepts exactly one nonempty text choice only when `finish_reason` is explicitly `stop` and no top-level error is present. Missing or partial completion states fail without returning text or recording a run, while ephemeral real-loopback integration tests cover both text and reviewed PNG request bodies without requiring a live model.
+
+## 0.51.3 · Reliable local log input
+
+Invalid numeric journald priorities fall back to message classification. All four summaries handle excessive JSON nesting and malformed Unicode. Corrupt deflate data fails with a fixed message. The compressed digest pass enforces its byte limit even when the source grows.

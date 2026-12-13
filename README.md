@@ -1,7 +1,9 @@
 # ODIS Core
-**OpenData Intelligence System** · 0.15.1 · [Русский](README.ru.md)
+**OpenData Intelligence System** · [Русский](README.ru.md)
 
-A small local notebook for exploring how much context an AI assistant needs. Choose a note, inspect it offline, then decide whether a local model may read it.
+Inspect local logs, track heartbeats and review notes offline. You choose which requests go to a local model. Run `python3 odis.py --version` to check your copy.
+
+Since 0.51.3, journald priorities outside 0–7 fall back to message classification. Deeply nested JSON falls back to plain text. Corrupt gzip input stops the report without printing file details.
 
 ## Try it
 

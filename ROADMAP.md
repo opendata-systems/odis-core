@@ -321,3 +321,7 @@ The local current-log and severity or HTTP baseline selectors explicitly include
 ## 0.43.0 · Journald JSON priority severity
 
 Valid JSON object lines from `journalctl -o json` accept `PRIORITY` as an integer or one-character string from 0 through 7. It maps through the existing syslog severity classes before lexical message scanning, while a recognized existing named level retains precedence and invalid or boolean priorities preserve the prior fallback without returning any journal field or message.
+
+## 0.44.0 · Content-free authentication log summary
+
+The offline CLI classifies common sshd and PAM text or journald JSON `MESSAGE` lines into mutually exclusive accepted, failed, invalid-user and unknown counts. It inherits stable bounded plain or gzip reading and returns only aggregate counts plus source metadata, never identities, addresses, units, methods or messages; lexical matches remain operator context rather than attack conclusions.

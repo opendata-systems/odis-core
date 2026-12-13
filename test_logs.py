@@ -160,6 +160,38 @@ class LogSummary(unittest.TestCase):
             self.assertNotIn('private-token', output)
             self.assertNotIn(str(path), output)
 
+    def test_auth_summary_counts_outcomes_without_identity_or_message(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            path = folder / 'private-auth.log'
+            content = (
+                b'host sshd[1]: Accepted publickey for private-user from 192.0.2.1\n'
+                b'host sshd[2]: Failed password for private-user from 192.0.2.2\n'
+                b'host sshd[3]: Failed password for invalid user hidden from 192.0.2.3\n'
+                b'{"PRIORITY":"3","MESSAGE":"authentication failure; user=secret"}\n'
+                b'{"MESSAGE":"Accepted keyboard-interactive/pam for json-user"}\n'
+                b'ordinary private authentication note\n')
+            path.write_bytes(content)
+            output = self.cli(folder / 'unused', 'auth-log-summary', path)
+            result = json.loads(output)
+            self.assertEqual(result, {
+                'bytes': len(content), 'lines': 6, 'nonempty_lines': 6,
+                'sha256': hashlib.sha256(content).hexdigest(),
+                'authentication': {
+                    'accepted': 2, 'failed': 2,
+                    'invalid_user': 1, 'unknown': 1,
+                },
+            })
+            self.assertNotIn('private-user', output)
+            self.assertNotIn('json-user', output)
+            self.assertNotIn('192.0.2.', output)
+            self.assertNotIn(str(path), output)
+            limited = self.cli(
+                folder / 'unused', 'auth-log-summary', path,
+                '--max-bytes', 4, code=1)
+            self.assertIn('exceeds', limited)
+            self.assertNotIn(str(path), limited)
+
     def test_rfc_syslog_priority_precedes_message_words(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

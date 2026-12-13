@@ -18,6 +18,17 @@ LEVEL_PATTERN = re.compile(
 SYSLOG_PRI_PATTERN = re.compile(rb'^<([0-9]{1,3})>')
 ACCESS_STATUS_PATTERN = re.compile(
     rb'^[^\r\n"]*"[^"\r\n]*"\s+([1-5][0-9]{2})(?:\s|$)')
+AUTH_ACCEPTED_PATTERN = re.compile(
+    rb'\bAccepted (?:password|publickey|keyboard-interactive/pam) for\b',
+    re.IGNORECASE)
+AUTH_FAILED_PATTERN = re.compile(
+    rb'(?:\bFailed (?:password|publickey|keyboard-interactive/pam) for\b|'
+    rb'\bauthentication failure\b|\bincorrect password attempts?\b)',
+    re.IGNORECASE)
+AUTH_INVALID_PATTERN = re.compile(
+    rb'(?:\bInvalid user\b|'
+    rb'\bFailed (?:password|publickey|keyboard-interactive/pam) for invalid user\b)',
+    re.IGNORECASE)
 
 
 def _normalize_level(value):
@@ -263,6 +274,36 @@ def access_summary(path, max_bytes=MAX_BYTES):
 
     result = _scan(path, max_bytes, consume)
     return json.dumps({**result, 'statuses': counts}, indent=2)
+
+
+def _auth_event(line):
+    message = line
+    if line.lstrip().startswith(b'{'):
+        try:
+            record = json.loads(line)
+        except (UnicodeDecodeError, ValueError):
+            record = None
+        if isinstance(record, dict) and isinstance(record.get('MESSAGE'), str):
+            message = record['MESSAGE'].encode('utf-8')
+    if AUTH_INVALID_PATTERN.search(message):
+        return 'invalid_user'
+    if AUTH_ACCEPTED_PATTERN.search(message):
+        return 'accepted'
+    if AUTH_FAILED_PATTERN.search(message):
+        return 'failed'
+    return 'unknown'
+
+
+def auth_summary(path, max_bytes=MAX_BYTES):
+    """Return only coarse authentication-event counts from bounded logs."""
+    counts = {name: 0 for name in
+              ('accepted', 'failed', 'invalid_user', 'unknown')}
+
+    def consume(line):
+        counts[_auth_event(line)] += 1
+
+    result = _scan(path, max_bytes, consume)
+    return json.dumps({**result, 'authentication': counts}, indent=2)
 
 
 def compare_access(baseline_path, current_path, max_bytes=MAX_BYTES):

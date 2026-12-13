@@ -697,6 +697,17 @@ python3 odis.py log-summary ./journal-snapshot.jsonl
 
 Integer or one-character string priorities 0–7 use the standard syslog mapping: 0–2 critical, 3 error, 4 warning, 5–6 info and 7 debug. A recognized existing `level`, `severity`, `log.level` or nested `log.level` remains first for compatibility. Invalid values and booleans use the previous lexical fallback. ODIS returns only aggregate counts and source metadata, never journal fields, unit names, identities or messages; use an approved stable snapshot rather than a live stream.
 
+## 0.44.0 · Content-free authentication log summary
+
+Count coarse outcomes in an approved stable sshd/PAM text log or journald JSON snapshot:
+
+```sh
+python3 odis.py auth-log-summary ./auth.log
+python3 odis.py auth-log-summary ./journal-auth.jsonl.gz
+```
+
+The JSON contains only source metadata and mutually exclusive `accepted`, `failed`, `invalid_user` and `unknown` counts. Common OpenSSH accepted/failed methods, invalid-user messages, PAM `authentication failure` and sudo incorrect-password-attempt text are recognized; journald JSON reads only its string `MESSAGE` for classification. Stable snapshot, gzip, source-size, decoded-size and line protections are inherited. Usernames, addresses, units, methods and messages are never returned or stored. These lexical counts can miss or misclassify vendor-specific records and are review context, not proof of an attack or successful access.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

@@ -98,6 +98,15 @@ class Window(unittest.TestCase):
             root.update()
             self.assertEqual(history.table.get_children()[0], '27')
             self.assertTrue(history.newer.instate(['disabled']))
+            history.kind.set('vision')
+            history.filter.event_generate('<<ComboboxSelected>>')
+            root.update()
+            self.assertEqual(history.table.get_children(), ())
+            self.assertIn('0 runs', history.status.cget('text'))
+            history.kind.set('plan')
+            history.filter.event_generate('<<ComboboxSelected>>')
+            root.update()
+            self.assertEqual(len(history.table.get_children()), 25)
             generate.assert_not_called()
 
     def test_clear_only_confirmed_saved_answers(self):

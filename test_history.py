@@ -57,6 +57,18 @@ class History(unittest.TestCase):
         for flag, value in [('--limit', 0), ('--limit', 51), ('--before', 0), ('--before', -2)]:
             self.cli('history', flag, value, code=1)
 
+    def test_filter_by_run_type_with_cursor(self):
+        with self.db:
+            first = odis.history.record_vision(self.db, 'vision-local')
+            second = odis.history.record_vision(self.db, 'vision-local')
+        vision = json.loads(self.cli('history', '--kind', 'vision', '--limit', 1))
+        self.assertEqual([row['id'] for row in vision], [second])
+        older = json.loads(self.cli('history', '--kind', 'vision', '--before', second))
+        self.assertEqual([row['id'] for row in older], [first])
+        plans = json.loads(self.cli('history', '--kind', 'plan'))
+        self.assertEqual(len(plans), 50)
+        self.assertTrue(all(row['kind'] == 'plan' for row in plans))
+
     def test_opt_in_and_new_file(self):
         result = self.cli('export', 5, 1, '--output', self.target)
         self.assertNotIn('ответ', result)

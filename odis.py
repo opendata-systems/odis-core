@@ -10,7 +10,7 @@ import sys
 from modules import REGISTRY, documents, plans, history, coordinator, images
 from modules.ollama import generate
 
-VERSION = '0.11.0'
+VERSION = '0.11.1'
 
 
 def connect(home):
@@ -28,7 +28,7 @@ def connect(home):
 
 def run(db, args):
     if args.action == 'history':
-        return history.records(db, before=args.before, limit=args.limit)
+        return history.records(db, before=args.before, limit=args.limit, kind=args.kind)
     if args.action == 'clear-responses':
         return history.clear_responses(db, args.ids, args.confirm)
     if args.action == 'export':
@@ -114,6 +114,7 @@ def main(argv=None):
     listing = sub.add_parser('history')
     listing.add_argument('--before', type=int, help='Only runs with IDs below this value')
     listing.add_argument('--limit', type=int, default=50, help='Page size (1–50)')
+    listing.add_argument('--kind', choices=('plan', 'vision'), help='Only this run type')
     clear = sub.add_parser('clear-responses', allow_abbrev=False,
                            help='Preview removing saved answers while keeping run metadata')
     clear.add_argument('ids', type=int, nargs='+')

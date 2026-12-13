@@ -33,6 +33,12 @@ class HistoryWindow(tk.Toplevel):
         self.newer.pack(side='left')
         self.older = ttk.Button(nav, text='Older', command=self.next_page)
         self.older.pack(side='left', padx=6)
+        ttk.Label(nav, text='Type').pack(side='left', padx=(12, 4))
+        self.kind = tk.StringVar(self, 'all')
+        self.filter = ttk.Combobox(nav, textvariable=self.kind, state='readonly', width=8,
+                                   values=('all', 'plan', 'vision'))
+        self.filter.pack(side='left')
+        self.filter.bind('<<ComboboxSelected>>', self.filter_changed)
         self.status = ttk.Label(nav)
         self.status.pack(side='right')
         self.table = ttk.Treeview(self, columns=('id', 'kind', 'plan', 'model', 'utc'),
@@ -99,9 +105,18 @@ class HistoryWindow(tk.Toplevel):
         self.status.configure(text=f'Page {len(self.cursors) + 1} · {len(self.page)} runs')
         self.selection_changed()
 
-    def fetch(self, before):
-        data = self.command('history', '--limit', str(self.PAGE_SIZE + 1), '--before', str(before))
+    def fetch(self, before=None):
+        args = ['history', '--limit', str(self.PAGE_SIZE + 1)]
+        if before is not None:
+            args.extend(('--before', str(before)))
+        if self.kind.get() != 'all':
+            args.extend(('--kind', self.kind.get()))
+        data = self.command(*args)
         return json.loads(data) if data else []
+
+    def filter_changed(self, event=None):
+        self.cursors.clear()
+        self.render(self.fetch())
 
     def next_page(self):
         rows = self.fetch(self.page[-1]['id'])

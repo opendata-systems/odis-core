@@ -42,13 +42,21 @@ def clear_responses(db, ids, confirm=False):
     return json.dumps({'mode': 'cleared' if confirm else 'preview', 'run_ids': affected})
 
 
-def _rows(db, ids, include_response, before=None, limit=50):
+def _rows(db, ids, include_response, before=None, limit=50, kind=None):
     columns = 'id,kind,plan_id,model,created_utc'
     if ids is None:
-        if not 1 <= limit <= 50 or (before is not None and before < 1):
+        if (not 1 <= limit <= 50 or (before is not None and before < 1)
+                or kind not in (None, 'plan', 'vision')):
             raise ValueError('Use a limit of 1–50 and a positive cursor')
-        params = () if before is None else (before,)
-        where = '' if before is None else 'WHERE id < ?'
+        clauses = []
+        params = []
+        if before is not None:
+            clauses.append('id < ?')
+            params.append(before)
+        if kind is not None:
+            clauses.append('kind = ?')
+            params.append(kind)
+        where = '' if not clauses else 'WHERE ' + ' AND '.join(clauses)
         cursor = db.execute(f'SELECT {columns} FROM runs {where} ORDER BY id DESC LIMIT ?',
                             (*params, limit))
     else:
@@ -68,8 +76,8 @@ def _rows(db, ids, include_response, before=None, limit=50):
         raise ValueError('Unknown run ID')
 
 
-def records(db, ids=None, include_response=False, *, before=None, limit=50):
-    rows = list(_rows(db, ids, include_response, before, limit))
+def records(db, ids=None, include_response=False, *, before=None, limit=50, kind=None):
+    rows = list(_rows(db, ids, include_response, before, limit, kind))
     return json.dumps(rows, ensure_ascii=False, indent=2)
 
 

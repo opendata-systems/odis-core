@@ -1,5 +1,5 @@
 # ODIS Core
-**OpenData Intelligence System** · 0.11.0 · [Русский](README.ru.md)
+**OpenData Intelligence System** · 0.11.1 · [Русский](README.ru.md)
 
 A small local notebook for exploring how much context an AI assistant needs. Choose a note, inspect it offline, then decide whether a local model may read it.
 
@@ -182,3 +182,7 @@ The desktop sends nothing and adds no vision data to the notebook. To send, chec
 ## 0.11.0 · Optional vision history
 
 Add `--record` to an approved `vision` command to save only the run type, model and UTC time in the local history. ODIS does not store the question, path, image, image hash or request digest. Add `--save-response` as well only when you intend to retain the plaintext answer. It requires `--record`. Failed and preview-only requests are never recorded. Vision rows use the existing `history`, `export` and `clear-responses` commands and show no plan ID.
+
+## 0.11.1 · Filter run types
+
+Use `python3 odis.py history --kind plan` or `--kind vision` to page through one run type. The exclusive `--before` cursor applies after the filter. The desktop History window has the same all, plan and vision choices. Export still requires explicit run IDs and can include either type.

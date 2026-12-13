@@ -77,3 +77,7 @@ Report both missing settings and separate text and vision outcomes. Live checks 
 ## 0.11.0 · Vision run history
 
 Successful approved vision requests can opt in to the same local history and export flow. Metadata records the run type, model and UTC time without the question, path, image, image hash or request digest. Saving the plaintext reply remains a separate choice. Existing databases gain a default `plan` run type without rewriting rows. Live model verification is still required before tagging.
+
+## 0.11.1 · History type filters
+
+CLI and desktop history can isolate plan or vision runs while keeping ID cursor pagination stable. Exports continue to use explicit selected IDs across both types.

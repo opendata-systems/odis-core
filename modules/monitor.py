@@ -136,6 +136,36 @@ def _all_heartbeat_gaps(db, asset_id, longer_than):
     return [{'asset': asset_id, **dict(zip(keys, row))} for row in rows]
 
 
+def heartbeat_summary(db, asset_id, longer_than=300):
+    """Summarize one asset's event coverage and thresholded gap signals."""
+    if not 1 <= asset_id <= 9223372036854775807:
+        raise ValueError('Asset not found')
+    if not 1 <= longer_than <= 86400:
+        raise ValueError('Gap threshold must be 1–86400 seconds')
+    if not db.execute('SELECT 1 FROM assets WHERE id=?', (asset_id,)).fetchone():
+        raise ValueError('Asset not found')
+    count = db.execute(
+        'SELECT COUNT(*) FROM heartbeats WHERE asset_id=?', (asset_id,)).fetchone()[0]
+    first = db.execute('''SELECT received_utc FROM heartbeats
+                          WHERE asset_id=? ORDER BY id LIMIT 1''',
+                       (asset_id,)).fetchone()
+    last = db.execute('''SELECT received_utc FROM heartbeats
+                         WHERE asset_id=? ORDER BY id DESC LIMIT 1''',
+                      (asset_id,)).fetchone()
+    positive_gaps = _all_heartbeat_gaps(db, asset_id, 0)
+    result = {
+        'asset': asset_id,
+        'longer_than': longer_than,
+        'heartbeat_count': count,
+        'first_received_utc': first[0] if first else None,
+        'last_received_utc': last[0] if last else None,
+        'gap_count': sum(row['gap_seconds'] > longer_than for row in positive_gaps),
+        'longest_gap_seconds': max(
+            (row['gap_seconds'] for row in positive_gaps), default=None),
+    }
+    return json.dumps(result, ensure_ascii=False, indent=2)
+
+
 def authenticated_heartbeat(db, asset_id, token, idempotency_key):
     """Record one authenticated heartbeat, or return its prior receipt."""
     token_hash = hashlib.sha256(token.encode('ascii')).hexdigest()

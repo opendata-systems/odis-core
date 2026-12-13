@@ -177,3 +177,7 @@ The local gap-review window exports the complete report for its reviewed asset a
 ## 0.23.0 · Read-only heartbeat gap API
 
 Authenticated loopback clients can page through the same thresholded heartbeat-gap metadata with strict query validation and a stable exclusive ending-event cursor. The endpoint remains read-only, returns no asset name or credential data, and uses the existing fixed 127.0.0.1 binding without schema changes or model calls.
+
+## 0.24.0 · Heartbeat coverage summary
+
+The CLI summarizes one asset's event count, first and latest event times, number of intervals exceeding an explicit threshold, and longest positive interval. The metadata-only read is deterministic by event ID, leaves the database and schema unchanged, excludes names and credentials, and does not interpret a gap as proof of an incident.

@@ -416,3 +416,13 @@ curl -H "Authorization: Bearer $ODIS_API_TOKEN" \
 ```
 
 The response fixes the threshold, returns metadata-only intervals and supplies `next_before` from the last ending-event ID. Query names, values and duplicates are validated before the read; limits remain 1–50 and the cursor is exclusive. The endpoint is authenticated, read-only and fixed to the existing loopback server, with no asset names, credentials, receipt hashes or model output.
+
+## 0.24.0 · Heartbeat coverage summary
+
+Review one asset's heartbeat coverage without paging through every event:
+
+```sh
+python3 odis.py asset-heartbeat-summary 1 --longer-than 300
+```
+
+The local, read-only JSON reports the event count, first and latest event times by event ID, the number of intervals strictly exceeding the explicit threshold, and the longest positive interval. It returns no asset name, credentials, receipt hashes or model output, changes no database rows, and treats the figures as operator context rather than evidence of an incident.

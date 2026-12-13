@@ -87,6 +87,39 @@ class Monitor(unittest.TestCase):
                      (1, '--before', 10 ** 30), (10 ** 30,)):
             self.cli('asset-gaps', *args, code=1)
 
+    def test_heartbeat_summary_is_thresholded_and_metadata_only(self):
+        self.cli('asset-add', 'sensitive-server-name')
+        self.cli('asset-add', 'empty-server')
+        for _ in range(4):
+            self.cli('heartbeat', 1)
+        with closing(sqlite3.connect(self.home / 'memory.sqlite3')) as db, db:
+            db.executemany('UPDATE heartbeats SET received_utc=? WHERE id=?', [
+                ('2000-01-01 00:00:00', 1), ('2000-01-01 00:00:10', 2),
+                ('2000-01-01 00:10:10', 3), ('2000-01-01 00:10:30', 4),
+            ])
+        summary = json.loads(self.cli(
+            'asset-heartbeat-summary', 1, '--longer-than', 60))
+        self.assertEqual(summary, {
+            'asset': 1, 'longer_than': 60, 'heartbeat_count': 4,
+            'first_received_utc': '2000-01-01 00:00:00',
+            'last_received_utc': '2000-01-01 00:10:30',
+            'gap_count': 1, 'longest_gap_seconds': 600,
+        })
+        self.assertEqual(json.loads(self.cli(
+            'asset-heartbeat-summary', 1, '--longer-than', 600))['gap_count'], 0)
+        empty = json.loads(self.cli('asset-heartbeat-summary', 2))
+        self.assertEqual(empty['heartbeat_count'], 0)
+        self.assertIsNone(empty['first_received_utc'])
+        self.assertIsNone(empty['last_received_utc'])
+        self.assertIsNone(empty['longest_gap_seconds'])
+        serialized = json.dumps(summary)
+        self.assertNotIn('sensitive-server-name', serialized)
+        self.assertNotIn('token', serialized)
+        self.assertNotIn('key', serialized)
+        for args in ((99,), (1, '--longer-than', 0),
+                     (1, '--longer-than', 86401), (10 ** 30,)):
+            self.cli('asset-heartbeat-summary', *args, code=1)
+
     @patch('odis.generate')
     def test_validation_and_no_model_requests(self, generate):
         for name in ('', ' leading', 'trailing ', 'line\nbreak', 'x' * 129):

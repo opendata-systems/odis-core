@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor)
 from modules.adapters import generate
 
-VERSION = '0.23.0'
+VERSION = '0.24.0'
 
 
 def connect(home):
@@ -38,6 +38,8 @@ def run(db, args):
         return monitor.heartbeat_history(db, args.id, args.before, args.limit)
     if args.action == 'asset-gaps':
         return monitor.heartbeat_gaps(db, args.id, args.longer_than, args.before, args.limit)
+    if args.action == 'asset-heartbeat-summary':
+        return monitor.heartbeat_summary(db, args.id, args.longer_than)
     if args.action == 'agent-enroll':
         return monitor.enroll(db, args.id, args.output)
     if args.action == 'assets':
@@ -129,6 +131,11 @@ def main(argv=None):
     heartbeat_gaps.add_argument('--before', type=int,
                                 help='Only gaps ending at event IDs below this value')
     heartbeat_gaps.add_argument('--limit', type=int, default=50, help='Page size (1–50)')
+    heartbeat_summary = sub.add_parser('asset-heartbeat-summary', allow_abbrev=False,
+                                       help='Summarize one asset heartbeat coverage')
+    heartbeat_summary.add_argument('id', type=int)
+    heartbeat_summary.add_argument('--longer-than', type=int, default=300,
+                                   metavar='SECONDS')
     enroll = sub.add_parser('agent-enroll', allow_abbrev=False,
                             help='Rotate and write a local collector credential')
     enroll.add_argument('id', type=int)

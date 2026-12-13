@@ -1215,21 +1215,50 @@ class WatchWindow(tk.Toplevel):
 class WatchSessionComparisonWindow(tk.Toplevel):
     """Read-only review of a strict content-free watch-session comparison."""
 
-    def __init__(self, parent, comparison):
+    def __init__(self, parent, command, baseline, current, comparison):
         super().__init__(parent)
         self.title('ODIS · Watch-session comparison')
         self.minsize(720, 420)
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=1)
+        self.command = command
+        self.baseline = baseline
+        self.current = current
+        self.comparison = comparison
         self.details = ScrolledText(
             self, wrap='word', padx=12, pady=12,
             relief='flat', bg='#152237', fg='#e3efff')
         self.details.grid(row=0, column=0, sticky='nsew', padx=10, pady=(10, 0))
         self.details.insert('1.0', json.dumps(comparison, indent=2))
         self.details.configure(state='disabled')
+        actions = ttk.Frame(self, padding=10)
+        actions.grid(row=1, column=0, sticky='ew')
+        self.checksum = tk.BooleanVar(self, False)
+        ttk.Checkbutton(actions, text='Write .sha256 sidecar',
+                        variable=self.checksum).pack(side='left')
+        self.status = ttk.Label(actions)
+        self.status.pack(side='left', padx=12)
+        self.export_button = ttk.Button(
+            actions, text='Export reviewed comparison…', command=self.export)
+        self.export_button.pack(side='right')
         ttk.Label(
             self, text='Local review only · Original logs and notebook remain unopened',
-            padding=10).grid(row=1, column=0, sticky='w')
+            padding=(10, 0, 10, 10)).grid(row=2, column=0, sticky='w')
+
+    def export(self):
+        path = filedialog.asksaveasfilename(
+            parent=self, title='Choose a new watch-session comparison',
+            defaultextension='.json', filetypes=[('JSON', '*.json')])
+        if not path:
+            return
+        extra = ['--checksum'] if self.checksum.get() else []
+        result = self.command(
+            'watch-session-compare-export', self.baseline, self.current,
+            '--output', path,
+            '--expect-baseline-sha256', self.comparison['baseline_sha256'],
+            '--expect-current-sha256', self.comparison['current_sha256'], *extra)
+        if result:
+            self.status.configure(text=result)
 
 
 class Review:
@@ -1353,7 +1382,8 @@ class Review:
             return None
         self.show('Opened content-free watch-session comparison in a separate window.')
         return WatchSessionComparisonWindow(
-            self.output.winfo_toplevel(), json.loads(result))
+            self.output.winfo_toplevel(), self.command, baseline, current,
+            json.loads(result))
 
     def log_summary(self):
         path = filedialog.askopenfilename(parent=self.output.winfo_toplevel(),

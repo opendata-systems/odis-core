@@ -48,6 +48,15 @@ class Window(unittest.TestCase):
             self.assertNotIn(str(current_path), details)
             self.assertIn('content-free watch-session comparison',
                           view.output.get('1.0', 'end'))
+            target = folder / 'session-comparison.json'
+            window.checksum.set(True)
+            with patch('desktop.filedialog.asksaveasfilename',
+                       return_value=str(target)):
+                window.export_button.invoke()
+            self.assertEqual(json.loads(target.read_text('utf8')), report)
+            self.assertTrue(Path(str(target) + '.sha256').is_file())
+            self.assertEqual(window.status.cget('text'),
+                             'Exported watch session comparison with SHA-256')
             model.assert_not_called()
 
     def test_foreground_watch_is_explicit_bounded_and_stoppable(self):

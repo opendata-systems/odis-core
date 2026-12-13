@@ -1003,3 +1003,7 @@ python3 odis.py verify-export comparison.json
 ```
 
 The protected mode-`0600` report includes SHA-256 hashes of both exact session-export files and never overwrites an existing destination or requested sidecar. Automation or reviewed workflows can pass `--expect-baseline-sha256` and `--expect-current-sha256`; publication then fails if either selected export changed after review. Paths, original log content and notebook data are not included.
+
+## 0.57.4 · Export the reviewed desktop comparison
+
+The watch-session comparison window can write the displayed report through **Export reviewed comparison…**, optionally with a `.sha256` sidecar. The export is bound to both hashes shown in the window and is refused if either selected session file changed after review. Cancelled or failed exports create no file, and selected paths remain absent from the report and window.

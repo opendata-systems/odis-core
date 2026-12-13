@@ -457,3 +457,7 @@ The local desktop explicitly selects baseline and current watch-session exports 
 ## 0.57.3 · Verifiable watch-session comparison export
 
 The CLI writes a protected mode-0600 no-overwrite comparison with optional SHA-256 sidecar verification. The report includes hashes of both exact session-export files and can require both reviewed hashes before atomic publication, while retaining no selected path, original log content, notebook record or model data.
+
+## 0.57.4 · Desktop comparison export
+
+The read-only desktop comparison window can explicitly publish the displayed report with an optional checksum. Export is bound to both displayed input hashes and fails if either selected session file changes, while cancellation and validation failure create no output and no path or original log data enters the report.

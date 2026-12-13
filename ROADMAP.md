@@ -93,3 +93,7 @@ Desktop history can request the same sidecar for selected exports. The main wind
 ## 0.13.0 · Local text adapters
 
 Reviewed plans and single-note questions can select Ollama or a fixed-loopback OpenAI-compatible text server. The adapter is stored in plans and run metadata and is bound into new non-Ollama approval digests. Existing plans and databases default to Ollama without changing their digest. Vision remains on the separately verified Ollama path.
+
+## 0.13.1 · Desktop adapter review
+
+The desktop plan form selects and displays the text adapter before saving a review. History shows the adapter for recorded runs. PNG question review explicitly requires Ollama to avoid implying unsupported OpenAI-compatible vision transport.

@@ -11,7 +11,7 @@ import sys
 from modules import REGISTRY, documents, plans, history, coordinator, images, adapters
 from modules.adapters import generate
 
-VERSION = '0.13.0'
+VERSION = '0.13.1'
 
 
 def connect(home):

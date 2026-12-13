@@ -11,6 +11,7 @@ from tkinter import ttk, filedialog, messagebox, simpledialog
 from tkinter.scrolledtext import ScrolledText
 
 import odis
+from modules import adapters
 from modules.ollama import check_model
 
 
@@ -22,7 +23,7 @@ class HistoryWindow(tk.Toplevel):
     def __init__(self, parent, command, rows):
         super().__init__(parent)
         self.title('ODIS · Recorded runs')
-        self.minsize(620, 360)
+        self.minsize(760, 360)
         self.command = command
         self.cursors = []
         self.columnconfigure(0, weight=1)
@@ -41,10 +42,11 @@ class HistoryWindow(tk.Toplevel):
         self.filter.bind('<<ComboboxSelected>>', self.filter_changed)
         self.status = ttk.Label(nav)
         self.status.pack(side='right')
-        self.table = ttk.Treeview(self, columns=('id', 'kind', 'plan', 'model', 'utc'),
+        self.table = ttk.Treeview(self, columns=('id', 'kind', 'adapter', 'plan', 'model', 'utc'),
                                   show='headings', selectmode='extended', height=14)
-        for key, label, width in [('id', 'Run', 60), ('kind', 'Type', 70), ('plan', 'Plan', 60),
-                                  ('model', 'Model', 230), ('utc', 'UTC', 180)]:
+        for key, label, width in [('id', 'Run', 60), ('kind', 'Type', 70),
+                                  ('adapter', 'Adapter', 100), ('plan', 'Plan', 60),
+                                  ('model', 'Model', 180), ('utc', 'UTC', 170)]:
             self.table.heading(key, text=label)
             self.table.column(key, width=width, minwidth=60)
         self.table.grid(row=1, column=0, sticky='nsew', padx=(10, 0))
@@ -100,7 +102,7 @@ class HistoryWindow(tk.Toplevel):
         self.page = rows[:self.PAGE_SIZE]
         for row in self.page:
             self.table.insert('', 'end', iid=str(row['id']),
-                              values=(row['id'], row['kind'], row['plan_id'] or '—',
+                              values=(row['id'], row['kind'], row['adapter'], row['plan_id'] or '—',
                                       row['model'], row['created_utc']))
         self.table.yview_moveto(0)
         self.newer.configure(state='normal' if self.cursors else 'disabled')
@@ -187,6 +189,10 @@ class Review:
         self.task = ttk.Combobox(controls, state='readonly', values=list(odis.plans.TASKS), width=12)
         self.task.current(0)
         self.task.pack(side='left')
+        ttk.Label(controls, text='Adapter').pack(side='left', padx=(10, 4))
+        self.adapter = ttk.Combobox(controls, state='readonly', values=adapters.NAMES, width=12)
+        self.adapter.current(0)
+        self.adapter.pack(side='left')
         ttk.Label(controls, text='Model').pack(side='left', padx=10)
         self.model = ttk.Entry(controls)
         self.model.pack(side='left', fill='x', expand=True)
@@ -274,6 +280,8 @@ class Review:
             return
         model = self.model.get().strip()
         try:
+            if self.adapter.get() != 'ollama':
+                raise ValueError('PNG questions use the Ollama adapter')
             check_model(model)
             question = simpledialog.askstring('Offline PNG review', 'Question for ' + model,
                                               parent=self.output.winfo_toplevel())
@@ -303,10 +311,12 @@ class Review:
             self.show('Select notes and enter a model name.')
             return
         self.show('Preparing plan…')
-        data = self.command('plan', self.task.get(), *ids, '--model=' + model)
+        data = self.command('plan', self.task.get(), *ids, '--model=' + model,
+                            '--adapter=' + self.adapter.get())
         if data:
             plan = json.loads(data)
-            self.show(f"Plan {plan['plan']} · {plan['model']}\n\n{plan['prompt']}\n\nSHA-256\n{plan['sha256']}")
+            self.show(f"Plan {plan['plan']} · {plan['adapter']} · {plan['model']}\n\n"
+                      f"{plan['prompt']}\n\nSHA-256\n{plan['sha256']}")
         else:
             self.show('No new plan was saved.')
 

@@ -1,5 +1,5 @@
 # ODIS Core
-**OpenData Intelligence System** · 0.13.0 · [Русский](README.ru.md)
+**OpenData Intelligence System** · 0.13.1 · [Русский](README.ru.md)
 
 A small local notebook for exploring how much context an AI assistant needs. Choose a note, inspect it offline, then decide whether a local model may read it.
 
@@ -216,3 +216,7 @@ python3 odis.py ask 1 "What should I measure?" --model MODEL --adapter openai-lo
 The adapter posts one user message to `http://127.0.0.1:8080/v1/chat/completions`, requires one complete nonempty text choice and never retries or redirects. New OpenAI-compatible plans bind the adapter, model and prompt into the approval digest. Plan and run metadata include the adapter. Existing plans and databases default to Ollama and retain their original digest. Vision still uses Ollama only.
 
 Verify that the server and model are local before sending confidential data. A loopback address does not rule out server-side forwarding. ODIS rejects model names ending in `:cloud` or `-cloud`, but cannot inspect aliases or server configuration.
+
+## 0.13.1 · Adapter review in the desktop
+
+The desktop plan form has an **Adapter** selector and includes the choice in the saved preview. History displays each recorded run's adapter. PNG question review requires Ollama and reports an error if `openai-local` is selected. The desktop continues to review requests without sending them.

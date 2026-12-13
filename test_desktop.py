@@ -18,11 +18,13 @@ class Window(unittest.TestCase):
             with patch('desktop.filedialog.askopenfilename', return_value=str(sample)):
                 view.pick()
             view.notes.selection_set(0)
+            view.adapter.set('openai-local')
             view.model.insert(0, 'demo')
             view.preview()
             root.update_idletasks()
             self.assertIn('Sample source', view.output.get('1.0', 'end'))
             self.assertIn('Plan 1', view.output.get('1.0', 'end'))
+            self.assertIn('openai-local', view.output.get('1.0', 'end'))
             view.history()
             self.assertIn('No recorded runs', view.output.get('1.0', 'end'))
             generate.assert_not_called()
@@ -173,6 +175,11 @@ class Window(unittest.TestCase):
             with patch('desktop.filedialog.askopenfilename', return_value=str(sample)):
                 view.image()
             self.assertTrue(view.vision.instate(['!disabled']))
+            view.adapter.set('openai-local')
+            with patch('desktop.messagebox.showerror') as error:
+                view.vision.invoke()
+                self.assertIn('Ollama', error.call_args.args[1])
+            view.adapter.set('ollama')
             with patch('desktop.messagebox.showerror') as error:
                 view.vision.invoke()
                 error.assert_called_once()

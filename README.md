@@ -749,6 +749,19 @@ python3 odis.py verify-export ./auth-comparison.json
 
 The report contains only both source hashes, `changed`, signed byte and line deltas, and signed deltas for the four authentication outcomes. The export uses mode `0600` on POSIX, atomic no-overwrite publication and optional sidecar rollback. `--expect-baseline-sha256` and `--expect-current-sha256` bind it to both reviewed sources. Identities, addresses, units, methods, messages and paths are never returned or stored; deltas remain lexical review signals rather than incident conclusions.
 
+## 0.46.1 · Machine-readable authentication regression check
+
+Apply explicit allowances to the increase from an approved auth baseline:
+
+```sh
+python3 odis.py auth-log-compare-check ./baseline-auth.log ./current-auth.log
+python3 odis.py auth-log-compare-check ./baseline-auth.log ./current-auth.log \
+  --max-failed-increase 10 --max-invalid-user-increase 5 \
+  --max-accepted-increase 20
+```
+
+The default permits no increase in `failed` or `invalid_user` and does not limit the `accepted` increase. The command prints the content-free comparison and exits `2` when a configured increase is exceeded, `0` when all configured allowances pass, and `1` for invalid input or a runtime error. Allowances must be non-negative. Existing baseline matches alone do not trigger attention; this remains a lexical review signal rather than an incident verdict.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.46.0'
+VERSION = '0.46.1'
 
 
 def connect(home):
@@ -169,6 +169,19 @@ def main(argv=None):
     auth_log_compare.add_argument('current', type=Path)
     auth_log_compare.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
                                   metavar='BYTES')
+    auth_log_compare_check = sub.add_parser(
+        'auth-log-compare-check', allow_abbrev=False,
+        help='Exit 2 when authentication outcome increases exceed limits')
+    auth_log_compare_check.add_argument('baseline', type=Path)
+    auth_log_compare_check.add_argument('current', type=Path)
+    auth_log_compare_check.add_argument(
+        '--max-bytes', type=int, default=logs.MAX_BYTES, metavar='BYTES')
+    auth_log_compare_check.add_argument(
+        '--max-failed-increase', type=int, default=0, metavar='COUNT')
+    auth_log_compare_check.add_argument(
+        '--max-invalid-user-increase', type=int, default=0, metavar='COUNT')
+    auth_log_compare_check.add_argument(
+        '--max-accepted-increase', type=int, metavar='COUNT')
     auth_log_compare_export = sub.add_parser(
         'auth-log-compare-export', allow_abbrev=False,
         help='Write a protected content-free authentication comparison JSON')
@@ -473,6 +486,28 @@ def main(argv=None):
             print(logs.compare_auth(
                 args.baseline, args.current, args.max_bytes))
             return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'auth-log-compare-check':
+        try:
+            limits = {
+                'failed': args.max_failed_increase,
+                'invalid_user': args.max_invalid_user_increase,
+                'accepted': args.max_accepted_increase,
+            }
+            if any(value is not None and value < 0
+                   for value in limits.values()):
+                raise ValueError(
+                    'Authentication outcome increase limits must be non-negative')
+            output = logs.compare_auth(
+                args.baseline, args.current, args.max_bytes)
+            print(output)
+            deltas = json.loads(output)['authentication_deltas']
+            attention = any(
+                limit is not None and deltas[name] > limit
+                for name, limit in limits.items())
+            return 2 if attention else 0
         except ValueError as exc:
             print(exc, file=sys.stderr)
             return 1

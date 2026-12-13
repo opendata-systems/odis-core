@@ -362,6 +362,48 @@ class LogSummary(unittest.TestCase):
             self.assertFalse(changed.exists())
             self.assertFalse(home.exists())
 
+    def test_auth_log_compare_check_uses_explicit_increase_limits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            home = folder / 'unused'
+            baseline = folder / 'baseline.log'
+            current = folder / 'current.log'
+            baseline.write_bytes(
+                b'host sshd: Failed password for known-user\n'
+                b'host sshd: Failed password for invalid user known\n')
+            current.write_bytes(
+                b'host sshd: Failed password for private-user\n'
+                b'host sshd: Failed password for invalid user hidden\n')
+            result = json.loads(self.cli(
+                home, 'auth-log-compare-check', baseline, current))
+            self.assertEqual(result['authentication_deltas']['failed'], 0)
+            self.assertEqual(result['authentication_deltas']['invalid_user'], 0)
+            current.write_bytes(
+                b'host sshd: Failed password for one\n'
+                b'host sshd: Failed password for private-user\n'
+                b'host sshd: Failed password for invalid user hidden\n')
+            output = self.cli(
+                home, 'auth-log-compare-check', baseline, current, code=2)
+            self.assertNotIn('private-user', output)
+            allowed = json.loads(self.cli(
+                home, 'auth-log-compare-check', baseline, current,
+                '--max-failed-increase', 1))
+            self.assertEqual(allowed['authentication_deltas']['failed'], 1)
+            current.write_bytes(
+                b'host sshd: Failed password for known\n'
+                b'host sshd: Failed password for invalid user one\n'
+                b'host sshd: Failed password for invalid user two\n')
+            self.cli(
+                home, 'auth-log-compare-check', baseline, current,
+                '--max-invalid-user-increase', 0, code=2)
+            output = self.cli(
+                home, 'auth-log-compare-check', baseline, current,
+                '--max-failed-increase', -1, code=1)
+            self.assertEqual(
+                output,
+                'Authentication outcome increase limits must be non-negative\n')
+            self.assertFalse(home.exists())
+
     def test_rfc_syslog_priority_precedes_message_words(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

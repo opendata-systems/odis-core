@@ -341,3 +341,7 @@ The offline CLI emits the same content-free authentication summary and exits wit
 ## 0.46.0 · Verifiable authentication log comparison
 
 The offline CLI compares an approved baseline and current authentication log using only source hashes, metadata deltas and signed outcome deltas. A protected mode-0600 no-overwrite export can bind both reviewed digests and add a verifiable sidecar; no identity, address, unit, method, message, path, notebook data, network request or model call is emitted.
+
+## 0.46.1 · Machine-readable authentication regression check
+
+The comparison CLI exits with status 2 when failed or invalid-user increases exceed their explicit non-negative allowances, or when accepted outcomes exceed an optional separate allowance. Defaults allow neither failed nor invalid-user increases and do not limit accepted increases; known baseline events alone do not trigger attention, and status 1 remains reserved for invalid input or runtime failure.

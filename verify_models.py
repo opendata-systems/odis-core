@@ -3,39 +3,54 @@ import os
 import sys
 import unittest
 
-from modules.ollama import check_model
-from test_transport import LiveOllama
+import odis
+from modules import adapters, images
 
 CHECKS = (
-    ('Text', 'ODIS_TEST_LOCAL_MODEL', 'test_installed_model'),
-    ('Vision', 'ODIS_TEST_LOCAL_VISION_MODEL', 'test_installed_vision_model'),
+    ('Text', 'ODIS_TEST_LOCAL_MODEL', 'ODIS_TEST_LOCAL_ADAPTER', 'text'),
+    ('Vision', 'ODIS_TEST_LOCAL_VISION_MODEL',
+     'ODIS_TEST_LOCAL_VISION_ADAPTER', 'vision'),
 )
 
 
 def main():
     ready = True
-    for label, key, _ in CHECKS:
+    configured = []
+    for label, key, adapter_key, modality in CHECKS:
+        adapter = os.getenv(adapter_key, 'ollama')
+        model = os.getenv(key, '')
         try:
-            check_model(os.getenv(key, ''))
+            adapters.check(adapter, model)
+            if not adapters.supports(adapter, modality):
+                raise ValueError('Unsupported modality')
         except ValueError:
-            print(f'{label} configuration invalid. Set {key} to an installed offline model.',
+            print(f'{label} configuration invalid. Set {key} and {adapter_key} '
+                  'for a supported installed offline model.',
                   file=sys.stderr)
             ready = False
+        configured.append((adapter, model, modality))
     if not ready:
         print('No model requests sent.', file=sys.stderr)
         return 2
 
     passed = 0
-    for label, _, method in CHECKS:
-        result = unittest.TestResult()
-        LiveOllama(method).run(result)
-        if result.skipped:
+    for (label, _, _, _), (adapter, model, modality) in zip(CHECKS, configured):
+        try:
+            if modality == 'vision':
+                reply = odis.generate(
+                    adapter, model, 'Name the dominant color.',
+                    image=images.synthetic_red_square().data)
+            else:
+                reply = odis.generate(adapter, model, 'Reply with the word ODIS.')
+            if not isinstance(reply, str) or not reply.strip():
+                raise ValueError('Empty reply')
+        except unittest.SkipTest:
             status = 'skipped'
-        elif result.testsRun == 1 and result.wasSuccessful() and not result.expectedFailures:
+        except Exception:
+            status = 'failed'
+        else:
             status = 'passed'
             passed += 1
-        else:
-            status = 'failed'
         print(f'{label} check {status}.', file=sys.stderr)
     if passed != len(CHECKS):
         print(f'Local model verification incomplete ({passed}/{len(CHECKS)}).', file=sys.stderr)

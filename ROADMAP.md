@@ -393,3 +393,7 @@ The same consent-gated adapter check can select vision. The registry rejects tex
 ## 0.51.0 · OpenAI-compatible local vision
 
 The fixed-loopback `openai-local` adapter can send the reviewed metadata-free PNG through a Chat Completions `image_url` data URI. The selected adapter is bound into every new non-Ollama vision digest and recorded only as run metadata after explicit successful consent; legacy Ollama digests remain compatible, the desktop remains review-only, and no discovery, retry or remote fallback is added.
+
+## 0.51.1 · Adapter-aware live verification
+
+The strict opt-in 2/2 release check accepts separate explicit registered adapters for text and vision while defaulting both to Ollama for command compatibility. Both adapter/model pairs and declared capabilities are validated before either request, fixed synthetic inputs exercise the selected transports, and the report exposes no adapter value, model, reply or exception detail and adds no discovery, persistence, retry or fallback.

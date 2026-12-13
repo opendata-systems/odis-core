@@ -137,13 +137,16 @@ Choose 1–50 distinct existing run IDs. An unknown or repeated ID cancels the w
 
 ## 0.8.2 · Verify local models before release
 
-On an offline Ollama installation, replace both placeholders with installed model names and run from the source tree.
+On a verified offline local installation, replace both placeholders with installed model names and run from the source tree. Both adapters default to `ollama` for compatibility.
 
 ```sh
 ODIS_TEST_LOCAL_MODEL=TEXT_MODEL ODIS_TEST_LOCAL_VISION_MODEL=VISION_MODEL python3 verify_models.py
+ODIS_TEST_LOCAL_MODEL=TEXT_MODEL ODIS_TEST_LOCAL_ADAPTER=openai-local \
+ODIS_TEST_LOCAL_VISION_MODEL=VISION_MODEL ODIS_TEST_LOCAL_VISION_ADAPTER=openai-local \
+  python3 verify_models.py
 ```
 
-The command checks both names first, then uses a synthetic text request and a generated red square. It prints no replies. Exit 0 requires two nonempty replies without skips, 1 means incomplete tests and 2 means missing or invalid configuration. This checks transport, not accuracy. The adapter rejects blank replies, explicit errors, incomplete responses and names ending in `:cloud` or `-cloud` for text and images alike. Check aliases and server settings yourself.
+The command checks both adapter/model pairs and their declared capabilities before either request, then uses a synthetic text request and a generated red square. It prints no adapter values, model names, replies or exception details. Exit 0 requires two nonempty replies without skips, 1 means incomplete tests and 2 means missing, invalid or unsupported configuration. This checks transport, not accuracy or backend locality. The adapters reject blank replies, incomplete responses and names ending in `:cloud` or `-cloud` for text and images alike. Check aliases and server settings yourself.
 
 ## 0.9.0 · Browse older runs and save JSON
 
@@ -179,7 +182,7 @@ The desktop sends nothing and adds no vision data to the notebook. To send, chec
 
 ## 0.10.1 · Local verification diagnostics
 
-`python3 verify_models.py` now lists all missing or invalid settings before sending either request. With both names configured, it reports text and vision separately as passed, failed or skipped. Only 2/2 passes the release check. The summary omits model names, prompts, replies and exception details.
+`python3 verify_models.py` lists all missing, invalid or unsupported adapter/model settings before sending either request. With both pairs configured, it reports text and vision separately as passed, failed or skipped. Only 2/2 passes the release check. The summary omits adapter values, model names, prompts, replies and exception details.
 
 ## 0.11.0 · Optional vision history
 
@@ -872,6 +875,10 @@ The shared registry rejects an adapter without vision support before connecting.
 `openai-local` can send the reviewed metadata-free PNG to the fixed `127.0.0.1:8080/v1/chat/completions` endpoint as an `image_url` data URI. Select it explicitly with `--adapter openai-local`; there is no discovery, retry or remote fallback. The local server may still forward data elsewhere, so verify its configuration and model before consent.
 
 The adapter is included in every new non-Ollama `request_sha256`, so an Ollama approval cannot authorize the OpenAI-compatible transport. Existing default Ollama previews keep their earlier digest format. With `--record`, only the selected adapter, model and run time are added to history unless plaintext response storage is separately requested. The desktop remains review-only and now binds its selected adapter into the displayed request.
+
+## 0.51.1 · Adapter-aware live verification
+
+The strict 2/2 release check accepts separate explicit adapters for its text and vision models through `ODIS_TEST_LOCAL_ADAPTER` and `ODIS_TEST_LOCAL_VISION_ADAPTER`. Each defaults to `ollama`, so existing commands are unchanged. Both adapter/model pairs and capabilities are preflighted before either request; a fixed detail-free report covers the OpenAI-compatible transport without exposing configuration or adding discovery, storage or fallback.
 
 ## 0.34.1 · Verifiable log comparison export
 

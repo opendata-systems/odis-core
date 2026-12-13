@@ -9,8 +9,14 @@ import verify_models
 
 
 class Verification(unittest.TestCase):
-    def verify(self, replies, expected, text='sample', vision='vision'):
-        environ = {'ODIS_TEST_LOCAL_MODEL': text, 'ODIS_TEST_LOCAL_VISION_MODEL': vision}
+    def verify(self, replies, expected, text='sample', vision='vision',
+               text_adapter='ollama', vision_adapter='ollama'):
+        environ = {
+            'ODIS_TEST_LOCAL_MODEL': text,
+            'ODIS_TEST_LOCAL_VISION_MODEL': vision,
+            'ODIS_TEST_LOCAL_ADAPTER': text_adapter,
+            'ODIS_TEST_LOCAL_VISION_ADAPTER': vision_adapter,
+        }
         stream = io.StringIO()
         with patch.dict(os.environ, environ), patch('odis.generate', side_effect=replies) as generate:
             with redirect_stdout(stream), redirect_stderr(stream):
@@ -23,6 +29,8 @@ class Verification(unittest.TestCase):
         for model in ('', 'remote:cloud', 'demo-CLOUD', 'demo-cloud '):
             self.verify([], 2, vision=model).assert_not_called()
         self.verify([], 2, text='').assert_not_called()
+        self.verify([], 2, text_adapter='missing').assert_not_called()
+        self.verify([], 2, vision_adapter='missing').assert_not_called()
 
     def test_required_results(self):
         for failure in (TimeoutError('sensitive'), unittest.SkipTest('sensitive'), ' '):
@@ -31,6 +39,13 @@ class Verification(unittest.TestCase):
         self.assertEqual(len(requests), 2)
         self.assertNotIn('image', requests[0].kwargs)
         self.assertTrue(requests[1].kwargs['image'].startswith(b'\x89PNG'))
+
+    def test_each_check_uses_its_explicit_adapter(self):
+        requests = self.verify(
+            ['sensitive', 'sensitive'], 0,
+            text_adapter='openai-local', vision_adapter='openai-local').call_args_list
+        self.assertEqual(requests[0].args[:2], ('openai-local', 'sample'))
+        self.assertEqual(requests[1].args[:2], ('openai-local', 'vision'))
 
     @patch('modules.ollama.http.client.HTTPConnection')
     def test_adapter_checks_before_connecting(self, connect):

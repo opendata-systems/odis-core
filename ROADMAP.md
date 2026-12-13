@@ -205,3 +205,7 @@ The local CLI counts registered assets in online, stale and never-seen states at
 ## 0.27.1 · Verifiable fleet summary export
 
 The CLI writes the name-free fleet heartbeat-state summary to a new mode-0600 JSON file with an optional SHA-256 sidecar. The atomic no-overwrite flow records only the explicit threshold and aggregate counts, rolls back on sidecar conflicts, and changes no database state.
+
+## 0.27.2 · Desktop fleet summary export
+
+The local asset dashboard exports the aggregate name-free summary only when its threshold matches the last explicit refresh. The manual action uses the protected CLI path, optionally creates a SHA-256 sidecar, ignores display filters and exposes no asset names, timestamps or credentials.

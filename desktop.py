@@ -465,6 +465,9 @@ class AssetsWindow(tk.Toplevel):
         self.export_button = ttk.Button(actions, text='Export full snapshot…',
                                         command=self.export)
         self.export_button.pack(side='right')
+        self.summary_export_button = ttk.Button(actions, text='Export summary…',
+                                                command=self.export_summary)
+        self.summary_export_button.pack(side='right', padx=8)
         self.history_button = ttk.Button(actions, text='Heartbeat history…',
                                          command=self.open_history)
         self.history_button.pack(side='right', padx=8)
@@ -515,6 +518,26 @@ class AssetsWindow(tk.Toplevel):
         extra = ['--checksum'] if self.checksum.get() else []
         result = self.command('asset-export', '--output', path, '--stale-after', str(seconds),
                               *extra)
+        if result:
+            self.status.configure(text=result)
+
+    def export_summary(self):
+        seconds = self._seconds()
+        if seconds is None:
+            return
+        if seconds != self.loaded_threshold:
+            messagebox.showerror('ODIS',
+                                 'Refresh after changing the threshold before export',
+                                 parent=self)
+            return
+        path = filedialog.asksaveasfilename(parent=self, title='Choose a new file',
+                                            defaultextension='.json',
+                                            filetypes=[('JSON', '*.json')])
+        if not path:
+            return
+        extra = ['--checksum'] if self.checksum.get() else []
+        result = self.command('asset-summary-export', '--output', path,
+                              '--stale-after', str(seconds), *extra)
         if result:
             self.status.configure(text=result)
 

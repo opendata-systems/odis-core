@@ -479,3 +479,7 @@ python3 odis.py verify-export ./fleet-summary.json
 ```
 
 The JSON contains only the explicit threshold and aggregate asset, online, stale and never-seen counts. It excludes names, heartbeat timestamps, credentials and receipt hashes. JSON and sidecar use mode `0600` on POSIX, existing destinations are never replaced, and a sidecar conflict rolls back the new JSON. Verification detects later changes but does not authenticate the exporter.
+
+## 0.27.2 · Desktop fleet summary export
+
+In the **Assets** window, refresh the table at the intended stale threshold, optionally enable **Write .sha256 sidecar**, then choose **Export summary…**. The action is refused after the threshold changes until another explicit refresh. It exports aggregate counts through the protected CLI path, never includes names or timestamps, and is independent of the current state filter. Use **Verify export…** in the main window to check its sidecar offline.

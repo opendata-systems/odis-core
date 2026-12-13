@@ -54,12 +54,30 @@ class Window(unittest.TestCase):
                 view.verify_export()
             self.assertEqual(view.output.get('1.0', 'end').strip(),
                              'Export checksum verified')
+            fleet_summary = home / 'fleet-summary.json'
+            with patch('desktop.filedialog.asksaveasfilename',
+                       return_value=str(fleet_summary)):
+                window.summary_export_button.invoke()
+            exported_summary = json.loads(fleet_summary.read_text('utf8'))
+            self.assertEqual(exported_summary, {
+                'stale_after': 300, 'asset_count': 2,
+                'online': 0, 'stale': 1, 'never': 1,
+            })
+            self.assertNotIn('server-', json.dumps(exported_summary))
+            self.assertNotIn('token', json.dumps(exported_summary))
+            self.assertTrue(Path(str(fleet_summary) + '.sha256').is_file())
+            with patch('desktop.filedialog.askopenfilename', return_value=str(fleet_summary)):
+                view.verify_export()
+            self.assertEqual(view.output.get('1.0', 'end').strip(),
+                             'Export checksum verified')
             window.threshold.set('60')
             with patch('desktop.messagebox.showerror') as error, \
                     patch('desktop.filedialog.asksaveasfilename') as dialog:
                 window.export_button.invoke()
-                error.assert_called_once()
-                self.assertIn('Refresh', error.call_args.args[1])
+                window.summary_export_button.invoke()
+                self.assertEqual(error.call_count, 2)
+                self.assertTrue(all('Refresh' in call.args[1]
+                                    for call in error.call_args_list))
                 dialog.assert_not_called()
             window.threshold.set('0')
             with patch('desktop.messagebox.showerror') as error:

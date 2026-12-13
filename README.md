@@ -384,3 +384,7 @@ python3 odis.py asset-gaps 1 --longer-than 300 --before 100 --limit 25
 ```
 
 Each row contains the asset ID, bounding event IDs and UTC times, and the computed gap in seconds. Results are newest-first; `before` is an exclusive cursor on the ending event ID, and limits are 1–50. The query is local, read-only and deterministic. It returns no asset name, collector credentials, receipt hashes or model output, and does not claim that a gap proves an intrusion or outage.
+
+## 0.21.1 · Desktop heartbeat gap review
+
+In the heartbeat history window, set **Gap over (seconds)** and choose **Review gaps…** to open the same metadata-only analysis in pages of 25. **Older** and **Newer** perform explicit local reads; the interface never polls in the background or calls a model. A listed interval is a signal for operator review, not proof of an intrusion or outage.

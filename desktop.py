@@ -157,6 +157,83 @@ class HistoryWindow(tk.Toplevel):
                 self.status.configure(text=result)
 
 
+class HeartbeatGapWindow(tk.Toplevel):
+    """Read-only, manually paged heartbeat gaps for one asset."""
+
+    PAGE_SIZE = 25
+
+    def __init__(self, parent, command, asset_id, threshold, rows):
+        super().__init__(parent)
+        self.title(f'ODIS · Asset {asset_id} heartbeat gaps')
+        self.minsize(760, 320)
+        self.command = command
+        self.asset_id = asset_id
+        self.threshold = threshold
+        self.cursors = []
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(1, weight=1)
+        nav = ttk.Frame(self, padding=10)
+        nav.grid(row=0, columnspan=2, sticky='ew')
+        self.newer = ttk.Button(nav, text='Newer', command=self.previous)
+        self.newer.pack(side='left')
+        self.older = ttk.Button(nav, text='Older', command=self.next_page)
+        self.older.pack(side='left', padx=6)
+        self.status = ttk.Label(nav)
+        self.status.pack(side='right')
+        columns = ('from', 'from_utc', 'to', 'to_utc', 'seconds')
+        self.table = ttk.Treeview(self, columns=columns, show='headings',
+                                  selectmode='browse', height=12)
+        for key, label, width in [('from', 'From event', 80),
+                                  ('from_utc', 'From UTC', 165),
+                                  ('to', 'To event', 80),
+                                  ('to_utc', 'To UTC', 165),
+                                  ('seconds', 'Gap seconds', 95)]:
+            self.table.heading(key, text=label)
+            self.table.column(key, width=width, minwidth=60)
+        self.table.grid(row=1, column=0, sticky='nsew', padx=(10, 0), pady=(0, 10))
+        scroll = ttk.Scrollbar(self, orient='vertical', command=self.table.yview)
+        scroll.grid(row=1, column=1, sticky='ns', padx=(0, 10), pady=(0, 10))
+        self.table.configure(yscrollcommand=scroll.set)
+        self.render(rows)
+
+    def fetch(self, before=None):
+        args = ['asset-gaps', str(self.asset_id), '--longer-than', str(self.threshold),
+                '--limit', str(self.PAGE_SIZE + 1)]
+        if before is not None:
+            args.extend(('--before', str(before)))
+        data = self.command(*args)
+        return json.loads(data) if data is not None else None
+
+    def render(self, rows):
+        self.table.delete(*self.table.get_children())
+        self.page = rows[:self.PAGE_SIZE]
+        for row in self.page:
+            self.table.insert('', 'end', iid=str(row['to_id']),
+                              values=(row['from_id'], row['from_utc'], row['to_id'],
+                                      row['to_utc'], row['gap_seconds']))
+        self.table.yview_moveto(0)
+        self.newer.configure(state='normal' if self.cursors else 'disabled')
+        self.older.configure(state='normal' if len(rows) > self.PAGE_SIZE else 'disabled')
+        self.status.configure(text=(f'Asset {self.asset_id} · Over {self.threshold}s · '
+                                    f'Page {len(self.cursors) + 1} · {len(self.page)} gaps'))
+
+    def next_page(self):
+        if not self.page:
+            return
+        rows = self.fetch(self.page[-1]['to_id'])
+        if rows:
+            self.cursors.append(self.page[0]['to_id'] + 1)
+            self.render(rows)
+
+    def previous(self):
+        if not self.cursors:
+            return
+        rows = self.fetch(self.cursors[-1])
+        if rows is not None:
+            self.cursors.pop()
+            self.render(rows)
+
+
 class HeartbeatHistoryWindow(tk.Toplevel):
     """Read-only, manually paged heartbeat metadata for one asset."""
 
@@ -165,7 +242,7 @@ class HeartbeatHistoryWindow(tk.Toplevel):
     def __init__(self, parent, command, asset_id, rows):
         super().__init__(parent)
         self.title(f'ODIS · Asset {asset_id} heartbeats')
-        self.minsize(520, 320)
+        self.minsize(800, 320)
         self.command = command
         self.asset_id = asset_id
         self.cursors = []
@@ -194,6 +271,13 @@ class HeartbeatHistoryWindow(tk.Toplevel):
         self.checksum = tk.BooleanVar(self, False)
         ttk.Checkbutton(actions, text='Write .sha256 sidecar',
                         variable=self.checksum).pack(side='left')
+        ttk.Label(actions, text='Gap over (seconds)').pack(side='left', padx=(14, 4))
+        self.gap_threshold = tk.StringVar(self, '300')
+        self.gap_seconds = ttk.Spinbox(actions, from_=1, to=86400, width=8,
+                                       textvariable=self.gap_threshold)
+        self.gap_seconds.pack(side='left')
+        self.gaps_button = ttk.Button(actions, text='Review gaps…', command=self.open_gaps)
+        self.gaps_button.pack(side='left', padx=6)
         self.export_button = ttk.Button(actions, text='Export full timeline…',
                                         command=self.export)
         self.export_button.pack(side='right')
@@ -245,6 +329,21 @@ class HeartbeatHistoryWindow(tk.Toplevel):
                               '--output', path, *extra)
         if result:
             self.status.configure(text=result)
+
+    def open_gaps(self):
+        try:
+            threshold = int(self.gap_threshold.get())
+            if not 1 <= threshold <= 86400:
+                raise ValueError
+        except ValueError:
+            messagebox.showerror('ODIS', 'Use a gap threshold of 1–86400 seconds', parent=self)
+            return None
+        result = self.command('asset-gaps', str(self.asset_id), '--longer-than',
+                              str(threshold), '--limit', str(HeartbeatGapWindow.PAGE_SIZE + 1))
+        if result is None:
+            return None
+        return HeartbeatGapWindow(self, self.command, self.asset_id, threshold,
+                                  json.loads(result))
 
 
 class AssetsWindow(tk.Toplevel):

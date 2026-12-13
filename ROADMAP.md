@@ -161,3 +161,7 @@ The desktop heartbeat window exports the selected asset's complete timeline thro
 ## 0.21.0 · Heartbeat gap analysis
 
 The CLI deterministically identifies intervals longer than an explicit 1–86400 second threshold between sequential events for one asset. Metadata-only results page newest-first with a stable exclusive ending-event cursor and a 1–50 limit, without models, background work, database changes, names or credential data.
+
+## 0.21.1 · Desktop heartbeat gap review
+
+The local heartbeat history window opens a manually requested, paged table of intervals exceeding an explicit threshold. It uses the same metadata-only CLI path, performs no background polling or model calls, and presents gaps as review signals rather than proof of an intrusion or outage.

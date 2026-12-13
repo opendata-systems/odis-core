@@ -75,6 +75,12 @@ class Window(unittest.TestCase):
             self.assertTrue(window.history_button.instate(['disabled']))
             for _ in range(26):
                 self.assertIsNotNone(view.command('heartbeat', '1'))
+            with closing(sqlite3.connect(home / 'memory.sqlite3')) as db, db:
+                db.execute("""UPDATE heartbeats
+                              SET received_utc=datetime('2000-01-01 00:00:00',
+                                  '+' || (id + CASE WHEN id >= 15 THEN 600 ELSE 0 END) ||
+                                  ' seconds')
+                              WHERE asset_id=1""")
             window.table.selection_set('1')
             root.update()
             self.assertTrue(window.history_button.instate(['!disabled']))
@@ -83,6 +89,19 @@ class Window(unittest.TestCase):
             self.assertEqual(len(events.table.get_children()), 25)
             self.assertEqual(events.table.get_children()[0], '27')
             self.assertNotIn('token', json.dumps(events.table.item('27')))
+            gaps = events.open_gaps()
+            root.update()
+            self.assertEqual(gaps.table.get_children(), ('15',))
+            self.assertEqual(gaps.table.item('15', 'values'),
+                             ('14', '2000-01-01 00:00:14', '15',
+                              '2000-01-01 00:10:15', '601'))
+            self.assertIn('Over 300s', gaps.status.cget('text'))
+            self.assertNotIn('token', json.dumps(gaps.table.item('15')))
+            events.gap_threshold.set('0')
+            with patch('desktop.messagebox.showerror') as error:
+                self.assertIsNone(events.open_gaps())
+                error.assert_called_once()
+            events.gap_threshold.set('300')
             timeline = home / 'heartbeat-timeline.json'
             events.checksum.set(True)
             with patch('desktop.filedialog.asksaveasfilename', return_value=str(timeline)):

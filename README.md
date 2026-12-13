@@ -316,3 +316,9 @@ python3 odis.py agent-heartbeat ./accounting-agent.json --port 8765
 ```
 
 The client reads at most 4 KiB from a regular credential file, requires no group/other access on POSIX, generates the idempotency key in memory, connects only to `127.0.0.1` and validates a response of at most 4 KiB. It prints only the asset ID on success. It does not open the notebook directly, install a service, schedule itself, retry automatically or send logs. Run it from a trusted same-host supervisor only after starting `odis.py serve`.
+
+## 0.17.0 · Desktop asset dashboard
+
+Open the existing desktop interface and choose **Assets** to inspect the local registry. The read-only window shows asset ID, name, latest heartbeat UTC and the derived `never`, `online` or `stale` state. Choose a 1–86400 second threshold and refresh manually.
+
+The dashboard uses the same local CLI query as `odis.py assets`. It does not display collector tokens or idempotency receipts, contact the API, start a model, poll in the background or modify asset state. Keep asset names appropriate for local operational display.

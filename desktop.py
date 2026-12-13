@@ -157,6 +157,59 @@ class HistoryWindow(tk.Toplevel):
                 self.status.configure(text=result)
 
 
+class AssetsWindow(tk.Toplevel):
+    """Read-only local view of heartbeat-derived asset state."""
+
+    def __init__(self, parent, command):
+        super().__init__(parent)
+        self.title('ODIS · Local assets')
+        self.minsize(640, 320)
+        self.command = command
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(1, weight=1)
+        controls = ttk.Frame(self, padding=10)
+        controls.grid(row=0, sticky='ew')
+        ttk.Label(controls, text='Stale after (seconds)').pack(side='left')
+        self.threshold = tk.StringVar(self, '300')
+        self.seconds = ttk.Spinbox(controls, from_=1, to=86400, width=8,
+                                   textvariable=self.threshold)
+        self.seconds.pack(side='left', padx=6)
+        ttk.Button(controls, text='Refresh', command=self.refresh).pack(side='left')
+        self.status = ttk.Label(controls)
+        self.status.pack(side='right')
+        self.table = ttk.Treeview(self, columns=('id', 'name', 'seen', 'state'),
+                                  show='headings', selectmode='browse', height=12)
+        for key, label, width in [('id', 'Asset', 70), ('name', 'Name', 220),
+                                  ('seen', 'Last heartbeat UTC', 190),
+                                  ('state', 'State', 90)]:
+            self.table.heading(key, text=label)
+            self.table.column(key, width=width, minwidth=60)
+        self.table.grid(row=1, column=0, sticky='nsew', padx=(10, 0), pady=(0, 10))
+        scroll = ttk.Scrollbar(self, orient='vertical', command=self.table.yview)
+        scroll.grid(row=1, column=1, sticky='ns', padx=(0, 10), pady=(0, 10))
+        self.table.configure(yscrollcommand=scroll.set)
+        self.refresh()
+
+    def refresh(self):
+        try:
+            seconds = int(self.threshold.get())
+            if not 1 <= seconds <= 86400:
+                raise ValueError
+        except ValueError:
+            messagebox.showerror('ODIS', 'Use a stale threshold of 1–86400 seconds', parent=self)
+            return
+        result = self.command('assets', '--stale-after', str(seconds))
+        if result is None:
+            return
+        rows = json.loads(result)
+        self.table.delete(*self.table.get_children())
+        for row in rows:
+            self.table.insert('', 'end', iid=str(row['id']),
+                              values=(row['id'], row['name'], row['last_seen_utc'] or '—',
+                                      row['state']))
+        self.status.configure(text=f'{len(rows)} asset' + ('' if len(rows) == 1 else 's'))
+
+
 class Review:
     def __init__(self, root, home):
         self.home = home
@@ -175,7 +228,7 @@ class Review:
         bar.grid(row=0, columnspan=2, sticky='ew', pady=(0, 12))
         for label, callback in [('Import file', self.pick), ('Preview PNG', self.image),
                                 ('Verify export…', self.verify_export), ('Refresh', self.refresh),
-                                ('History', self.history)]:
+                                ('History', self.history), ('Assets', self.assets)]:
             ttk.Button(bar, text=label, command=callback).pack(side='left', padx=3)
         ttk.Label(bar, text='Local review only · No model requests').pack(side='right')
         self.notes = tk.Listbox(panel, selectmode='multiple', exportselection=False,
@@ -303,6 +356,9 @@ class Review:
             return
         self.show('Review recorded runs in the history window.')
         return HistoryWindow(self.output.winfo_toplevel(), self.command, rows)
+
+    def assets(self):
+        return AssetsWindow(self.output.winfo_toplevel(), self.command)
 
     def preview(self):
         ids = [str(self.ids[i]) for i in self.notes.curselection()]

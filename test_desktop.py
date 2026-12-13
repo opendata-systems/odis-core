@@ -7,6 +7,42 @@ from unittest.mock import patch
 
 @unittest.skipUnless(os.getenv('ODIS_GUI_TEST') == '1', 'Requires Tk and display')
 class Window(unittest.TestCase):
+    def test_local_asset_dashboard(self):
+        import desktop
+        import json
+        import sqlite3
+        from contextlib import closing
+
+        root = desktop.tk.Tk()
+        self.addCleanup(root.destroy)
+        with tempfile.TemporaryDirectory() as tmp, patch('odis.generate') as generate:
+            home = Path(tmp)
+            view = desktop.Review(root, home)
+            self.assertIsNotNone(view.command('asset-add', 'server-1'))
+            self.assertIsNotNone(view.command('asset-add', 'server-2'))
+            self.assertIsNotNone(view.command('heartbeat', '1'))
+            with closing(sqlite3.connect(home / 'memory.sqlite3')) as db, db:
+                db.execute("UPDATE heartbeats SET received_utc='2000-01-01 00:00:00'")
+            window = view.assets()
+            root.update()
+            self.assertEqual(window.table.get_children(), ('1', '2'))
+            self.assertEqual(window.table.item('1', 'values'),
+                             ('1', 'server-1', '2000-01-01 00:00:00', 'stale'))
+            self.assertEqual(window.table.item('2', 'values'), ('2', 'server-2', '—', 'never'))
+            self.assertEqual(window.status.cget('text'), '2 assets')
+            window.threshold.set('0')
+            with patch('desktop.messagebox.showerror') as error:
+                window.refresh()
+                error.assert_called_once()
+            self.assertEqual(window.table.get_children(), ('1', '2'))
+            window.threshold.set('not-a-number')
+            with patch('desktop.messagebox.showerror') as error:
+                window.refresh()
+                error.assert_called_once()
+            self.assertEqual(window.table.get_children(), ('1', '2'))
+            self.assertNotIn('token', json.dumps(window.table.item('1')))
+            generate.assert_not_called()
+
     def test_import_preview_and_history(self):
         import desktop
         root = desktop.tk.Tk()

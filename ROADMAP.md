@@ -125,3 +125,7 @@ A same-host collector can submit an empty heartbeat to its asset-specific endpoi
 ## 0.16.2 · One-shot local collector
 
 A CLI client reads a bounded, private credential file and sends one heartbeat to a selected port on fixed `127.0.0.1`. It generates the idempotency key in memory and prints only the asset ID after validating the bounded response. Invalid files, permissive POSIX modes, symlinks where no-follow is available and unavailable or unexpected APIs fail without printing the credential path, token or key. The client never opens the notebook directly.
+
+## 0.17.0 · Desktop asset dashboard
+
+The existing local Tk interface opens a read-only asset table with an explicit 1–86400 second stale threshold and manual refresh. It shows asset ID, name, latest heartbeat UTC and derived state through the same CLI path, without tokens, receipt keys, background network access, model calls or database changes.

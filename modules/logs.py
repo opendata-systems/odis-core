@@ -29,6 +29,8 @@ AUTH_INVALID_PATTERN = re.compile(
     rb'(?:\bInvalid user\b|'
     rb'\bFailed (?:password|publickey|keyboard-interactive/pam) for invalid user\b)',
     re.IGNORECASE)
+UFW_ACTION_PATTERN = re.compile(
+    rb'\[UFW (ALLOW|BLOCK|REJECT|AUDIT)\]', re.IGNORECASE)
 
 
 def _normalize_level(value):
@@ -304,6 +306,32 @@ def auth_summary(path, max_bytes=MAX_BYTES):
 
     result = _scan(path, max_bytes, consume)
     return json.dumps({**result, 'authentication': counts}, indent=2)
+
+
+def _structured_message(line):
+    if not line.lstrip().startswith(b'{'):
+        return line
+    try:
+        record = json.loads(line)
+    except (UnicodeDecodeError, ValueError):
+        return line
+    if isinstance(record, dict) and isinstance(record.get('MESSAGE'), str):
+        return record['MESSAGE'].encode('utf-8')
+    return line
+
+
+def firewall_summary(path, max_bytes=MAX_BYTES):
+    """Return only coarse UFW action counts from bounded firewall logs."""
+    counts = {name: 0 for name in
+              ('allow', 'block', 'reject', 'audit', 'unknown')}
+
+    def consume(line):
+        match = UFW_ACTION_PATTERN.search(_structured_message(line))
+        action = match.group(1).decode('ascii').lower() if match else 'unknown'
+        counts[action] += 1
+
+    result = _scan(path, max_bytes, consume)
+    return json.dumps({**result, 'firewall': counts}, indent=2)
 
 
 def compare_auth(baseline_path, current_path, max_bytes=MAX_BYTES):

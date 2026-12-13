@@ -349,3 +349,7 @@ The comparison CLI exits with status 2 when failed or invalid-user increases exc
 ## 0.46.2 · Desktop authentication comparison review
 
 The local authentication-summary window explicitly selects a plain or gzip baseline and opens the same content-free outcome comparison. Protected export is bound to both displayed source digests and is refused if either log changes, with optional checksum output and no identity, address, unit, method, message, path, background read or model call.
+
+## 0.47.0 · Content-free UFW firewall summary
+
+The offline CLI classifies standard UFW text or journald JSON `MESSAGE` markers into mutually exclusive allow, block, reject, audit and unknown counts. It inherits stable bounded plain or gzip reading and returns only aggregate counts plus source metadata, never interfaces, addresses, ports, protocols, packet fields or messages; arbitrary iptables and nftables prefixes intentionally remain unknown.

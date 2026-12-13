@@ -192,6 +192,38 @@ class LogSummary(unittest.TestCase):
             self.assertIn('exceeds', limited)
             self.assertNotIn(str(path), limited)
 
+    def test_firewall_summary_counts_ufw_actions_without_packet_details(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            path = folder / 'private-firewall.log'
+            content = (
+                b'kernel: [UFW BLOCK] IN=eth0 SRC=192.0.2.1 DST=10.0.0.1 DPT=22\n'
+                b'kernel: [UFW ALLOW] IN=eth0 SRC=192.0.2.2 DST=10.0.0.2 DPT=443\n'
+                b'kernel: [UFW REJECT] IN=eth0 SRC=192.0.2.3 DST=10.0.0.3\n'
+                b'{"PRIORITY":"6","MESSAGE":"[UFW AUDIT] IN=eth0 SRC=secret"}\n'
+                b'{"MESSAGE":"[ufw block] IN=eth1 SRC=private-json"}\n'
+                b'iptables custom-prefix SRC=private-unknown\n')
+            path.write_bytes(content)
+            output = self.cli(folder / 'unused', 'firewall-log-summary', path)
+            result = json.loads(output)
+            self.assertEqual(result, {
+                'bytes': len(content), 'lines': 6, 'nonempty_lines': 6,
+                'sha256': hashlib.sha256(content).hexdigest(),
+                'firewall': {
+                    'allow': 1, 'block': 2, 'reject': 1,
+                    'audit': 1, 'unknown': 1,
+                },
+            })
+            self.assertNotIn('192.0.2.', output)
+            self.assertNotIn('private-json', output)
+            self.assertNotIn('DPT', output)
+            self.assertNotIn(str(path), output)
+            limited = self.cli(
+                folder / 'unused', 'firewall-log-summary', path,
+                '--max-bytes', 4, code=1)
+            self.assertIn('exceeds', limited)
+            self.assertNotIn(str(path), limited)
+
     def test_auth_summary_export_is_protected_and_digest_bound(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

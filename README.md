@@ -766,6 +766,17 @@ The default permits no increase in `failed` or `invalid_user` and does not limit
 
 In **Authentication summary…**, choose **Compare to authentication baseline…** and explicitly select the approved plain or gzip baseline. A separate window displays only source hashes, metadata deltas and signed outcome deltas. **Export reviewed authentication comparison…** uses the protected no-overwrite flow, can add a checksum sidecar and binds the report to both displayed digests; changing either source blocks export. No identity, address, unit, method, message, path, background read or model call is introduced.
 
+## 0.47.0 · Content-free UFW firewall summary
+
+Count standard UFW actions in an approved stable text log or journald JSON snapshot:
+
+```sh
+python3 odis.py firewall-log-summary ./ufw.log
+python3 odis.py firewall-log-summary ./journal-kernel.jsonl.gz
+```
+
+The JSON contains only source metadata and mutually exclusive `allow`, `block`, `reject`, `audit` and `unknown` counts. ODIS recognizes bracketed UFW markers in ordinary lines or a journald string `MESSAGE`; matching is case-insensitive. Stable snapshot, gzip, source-size, decoded-size and line protections are inherited. Interfaces, source and destination addresses, ports, protocols, packet fields and messages are never returned or stored. Arbitrary iptables/nftables prefixes remain `unknown`; counts are review context, not proof of malicious traffic or firewall effectiveness.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

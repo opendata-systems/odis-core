@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.46.2'
+VERSION = '0.47.0'
 
 
 def connect(home):
@@ -142,6 +142,12 @@ def main(argv=None):
     auth_log_summary.add_argument('path', type=Path)
     auth_log_summary.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
                                   metavar='BYTES')
+    firewall_log_summary = sub.add_parser(
+        'firewall-log-summary', allow_abbrev=False,
+        help='Count UFW actions without printing firewall-log content')
+    firewall_log_summary.add_argument('path', type=Path)
+    firewall_log_summary.add_argument(
+        '--max-bytes', type=int, default=logs.MAX_BYTES, metavar='BYTES')
     auth_log_check = sub.add_parser(
         'auth-log-check', allow_abbrev=False,
         help='Exit 2 when authentication outcome counts exceed explicit limits')
@@ -447,6 +453,13 @@ def main(argv=None):
     if args.action == 'auth-log-summary':
         try:
             print(logs.auth_summary(args.path, args.max_bytes))
+            return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'firewall-log-summary':
+        try:
+            print(logs.firewall_summary(args.path, args.max_bytes))
             return 0
         except ValueError as exc:
             print(exc, file=sys.stderr)

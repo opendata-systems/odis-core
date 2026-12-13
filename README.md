@@ -530,3 +530,14 @@ The export retains only the explicit threshold, IDs and `stale` or `never` state
 ## 0.30.2 · Desktop fleet attention export
 
 In the **Assets** window, refresh at the intended stale threshold, optionally enable **Write .sha256 sidecar**, then choose **Export attention…**. The action is refused after the threshold changes until another explicit refresh. It always exports the complete minimal attention queue through the protected CLI path, regardless of the visible state filter, and can be checked offline with **Verify export…**.
+
+## 0.31.0 · Read-only fleet attention API
+
+An authenticated loopback client can retrieve the minimal queue without opening the named asset registry:
+
+```sh
+curl -H "Authorization: Bearer $ODIS_API_TOKEN" \
+  "http://127.0.0.1:8765/v1/assets/attention?stale_after=300"
+```
+
+The endpoint returns only the explicit threshold plus ID-sorted `id` and `state` fields for stale and never-seen assets. It strictly rejects unknown, repeated, blank or out-of-range parameters and every write method. It uses the existing fixed loopback listener, changes no database rows and calls no model.

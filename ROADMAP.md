@@ -229,3 +229,7 @@ The CLI writes the complete minimal attention queue to a new mode-0600 JSON file
 ## 0.30.2 · Desktop fleet attention export
 
 The local asset dashboard exports the complete minimal attention queue only when its threshold matches the last explicit refresh. The manual action uses the protected CLI path, optionally creates a SHA-256 sidecar, ignores display filters and exposes no asset names, heartbeat timestamps or credentials.
+
+## 0.31.0 · Read-only fleet attention API
+
+Authenticated loopback clients can read the same minimal attention queue with a strictly validated stale threshold. The endpoint returns only IDs and stale or never-seen states, remains read-only, uses the fixed 127.0.0.1 service and adds no schema changes, background work or model calls.

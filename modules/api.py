@@ -89,6 +89,19 @@ def _asset_summary(database, query):
         return json.loads(monitor.asset_summary(db, stale_after))
 
 
+def _asset_attention(database, query):
+    values = parse_qs(query, keep_blank_values=True)
+    if set(values) - {'stale_after'} or any(len(items) != 1 for items in values.values()):
+        raise ValueError('Invalid asset attention query')
+    try:
+        stale_after = int(values.get('stale_after', ['300'])[0])
+    except (TypeError, ValueError):
+        raise ValueError('Invalid asset attention query') from None
+    uri = database.resolve().as_uri() + '?mode=ro'
+    with closing(sqlite3.connect(uri, uri=True)) as db:
+        return json.loads(monitor.asset_attention(db, stale_after))
+
+
 def _heartbeat_history(database, asset_id, query):
     values = parse_qs(query, keep_blank_values=True)
     if set(values) - {'limit', 'before'} or any(len(items) != 1 for items in values.values()):
@@ -219,7 +232,7 @@ def make_server(database, port, token, version):
                 self.reply(200, {'status': 'ok', 'version': version})
                 return
             if path not in ('/v1/status', '/v1/history', '/v1/assets',
-                            '/v1/assets/summary') \
+                            '/v1/assets/summary', '/v1/assets/attention') \
                     and heartbeat_history is None and heartbeat_gaps is None \
                     and heartbeat_summary is None:
                 self.reply(404, {'error': 'not_found'})
@@ -236,6 +249,8 @@ def make_server(database, port, token, version):
                     body = _assets(database, request.query)
                 elif path == '/v1/assets/summary':
                     body = _asset_summary(database, request.query)
+                elif path == '/v1/assets/attention':
+                    body = _asset_attention(database, request.query)
                 elif heartbeat_history is not None:
                     raw_asset_id = heartbeat_history.group(1)
                     if len(raw_asset_id) > 19:

@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.32.0'
+VERSION = '0.32.1'
 
 
 def connect(home):
@@ -136,6 +136,14 @@ def main(argv=None):
     log_summary.add_argument('path', type=Path)
     log_summary.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
                              metavar='BYTES')
+    log_summary_export = sub.add_parser(
+        'log-summary-export', allow_abbrev=False,
+        help='Write a protected content-free log summary JSON')
+    log_summary_export.add_argument('path', type=Path)
+    log_summary_export.add_argument('--output', type=Path, required=True)
+    log_summary_export.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
+                                    metavar='BYTES')
+    log_summary_export.add_argument('--checksum', action='store_true')
     sub.add_parser('asset-add', help='Register a local monitoring target').add_argument('name')
     sub.add_parser('heartbeat', help='Record a heartbeat for one asset').add_argument('id', type=int)
     heartbeat_history = sub.add_parser('asset-heartbeats', allow_abbrev=False,
@@ -291,6 +299,14 @@ def main(argv=None):
     if args.action == 'log-summary':
         try:
             print(logs.summarize(args.path, args.max_bytes))
+            return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'log-summary-export':
+        try:
+            print(logs.export_summary(
+                args.path, args.output, args.max_bytes, args.checksum))
             return 0
         except ValueError as exc:
             print(exc, file=sys.stderr)

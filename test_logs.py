@@ -73,6 +73,58 @@ class LogSummary(unittest.TestCase):
             self.assertEqual(output, 'Cannot read log file\n')
             self.assertFalse(home.exists())
 
+    def test_export_is_protected_content_free_and_verifiable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            home = folder / 'unused'
+            source = folder / 'sensitive-source.log'
+            source.write_bytes(b'INFO startup for private-user\nERROR rejected private-token\n')
+            target = folder / 'summary.json'
+            output = self.cli(home, 'log-summary-export', source,
+                              '--output', target, '--checksum')
+            self.assertEqual(output, 'Exported log summary with SHA-256\n')
+            data = json.loads(target.read_text(encoding='utf-8'))
+            self.assertEqual(data['lines'], 2)
+            self.assertEqual(data['levels']['info'], 1)
+            self.assertEqual(data['levels']['error'], 1)
+            serialized = target.read_text(encoding='utf-8')
+            self.assertNotIn('private-user', serialized)
+            self.assertNotIn('private-token', serialized)
+            self.assertNotIn(str(source), serialized)
+            self.assertEqual(
+                self.cli(home, 'verify-export', target),
+                'Export checksum verified\n')
+            if os.name == 'posix':
+                self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+                self.assertEqual(
+                    Path(str(target) + '.sha256').stat().st_mode & 0o777, 0o600)
+            self.assertFalse(home.exists())
+
+    def test_export_never_overwrites_and_rolls_back_sidecar_conflict(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            home = folder / 'unused'
+            source = folder / 'source.log'
+            source.write_bytes(b'WARNING synthetic\n')
+            target = folder / 'summary.json'
+            self.cli(home, 'log-summary-export', source, '--output', target)
+            before = target.read_bytes()
+            output = self.cli(home, 'log-summary-export', source,
+                              '--output', target, code=1)
+            self.assertIn('exists', output)
+            self.assertEqual(target.read_bytes(), before)
+            blocked = folder / 'blocked.json'
+            sidecar = Path(str(blocked) + '.sha256')
+            sidecar.write_text('existing', encoding='ascii')
+            self.cli(home, 'log-summary-export', source, '--output', blocked,
+                     '--checksum', code=1)
+            self.assertFalse(blocked.exists())
+            self.assertEqual(sidecar.read_text(encoding='ascii'), 'existing')
+            output = self.cli(home, 'log-summary-export', source,
+                              '--output', folder / 'summary.txt', code=1)
+            self.assertIn('.json', output)
+            self.assertFalse(home.exists())
+
     @unittest.skipUnless(hasattr(os, 'O_NOFOLLOW'), 'No no-follow file flag')
     def test_symlink_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

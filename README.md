@@ -552,3 +552,15 @@ python3 odis.py log-summary ./synthetic-server.log --max-bytes 1048576
 ```
 
 The JSON contains byte, total-line and non-empty-line counts; normalized `critical`, `error`, `warning`, `info`, `debug` and `unknown` counts; and SHA-256. The first standalone ASCII severity word on each non-empty line is used (`FATAL` maps to critical and `TRACE` to debug). Input is limited to 64 MiB, must be a regular file and, where supported, cannot be a symlink. The command prints neither paths nor log content, creates no notebook, uses no network or model, and is a coarse inventory—not an intrusion verdict. Start with synthetic or approved logs that do not contain unnecessary personal data.
+
+## 0.32.1 · Verifiable log summary export
+
+Write the content-free summary to a new protected file and optionally create a sidecar:
+
+```sh
+python3 odis.py log-summary-export ./synthetic-server.log \
+  --output ./log-summary.json --checksum
+python3 odis.py verify-export ./log-summary.json
+```
+
+The JSON contains only the same counts and source SHA-256. On POSIX, it and the sidecar use mode `0600`; existing destinations are never replaced, and a sidecar conflict removes the newly linked JSON. Neither the source nor destination path is printed or stored, no notebook is created, and offline verification detects later changes but does not authenticate who created the report.

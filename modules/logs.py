@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import stat
+import tempfile
 
 
 MAX_BYTES = 64 * 1024 * 1024
@@ -75,3 +76,61 @@ def summarize(path, max_bytes=MAX_BYTES):
         'levels': counts,
         'sha256': digest.hexdigest(),
     }, indent=2)
+
+
+def _file_digest(path):
+    digest = hashlib.sha256()
+    with path.open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _remove_own_link(staged, published):
+    try:
+        if os.path.samefile(staged, published):
+            published.unlink()
+    except FileNotFoundError:
+        pass
+
+
+def export_summary(path, output, max_bytes=MAX_BYTES, checksum=False):
+    """Publish a new protected content-free summary without replacing files."""
+    output = Path(output)
+    if output.suffix.lower() != '.json':
+        raise ValueError('Choose a new .json file')
+    summary = json.loads(summarize(path, max_bytes))
+    sidecar = Path(str(output) + '.sha256')
+    try:
+        with tempfile.TemporaryDirectory(dir=output.parent, prefix='.odis-') as folder:
+            staged = Path(folder) / 'log-summary.json'
+            with open(staged, 'x', encoding='utf-8',
+                      opener=lambda name, flags: os.open(name, flags, 0o600)) as stream:
+                json.dump(summary, stream, indent=2)
+                stream.write('\n')
+            staged_checksum = Path(folder) / 'log-summary.json.sha256'
+            if checksum:
+                with open(staged_checksum, 'x', encoding='ascii',
+                          opener=lambda name, flags: os.open(name, flags, 0o600)) as stream:
+                    stream.write(_file_digest(staged) + '\n')
+            published = False
+            try:
+                os.link(staged, output)
+                published = True
+                if checksum:
+                    os.link(staged_checksum, sidecar)
+            except FileExistsError:
+                if published:
+                    _remove_own_link(staged, output)
+                raise ValueError(
+                    'Destination or checksum exists. Choose a new .json file.') from None
+            except OSError:
+                if published:
+                    _remove_own_link(staged, output)
+                raise
+    except ValueError:
+        raise
+    except OSError:
+        raise ValueError('Cannot write log summary export') from None
+    suffix = ' with SHA-256' if checksum else ''
+    return f'Exported log summary{suffix}'

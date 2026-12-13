@@ -441,3 +441,7 @@ CLI and desktop session exports include second-resolution UTC start and completi
 ## 0.56.1 · Monotonic watch duration
 
 CLI and desktop session exports include a non-negative millisecond duration measured from a monotonic process clock and frozen with the completion reason. Wall-clock changes cannot make the duration negative or alter repeated exports; no intermediate samples, boot-relative value or device identity is published.
+
+## 0.57.0 · Offline watch-session comparison
+
+The CLI compares two bounded, stable and strictly validated content-free watch-session exports of the same kind. It returns only configuration-change flags and signed deltas for duration, polls, lines, alerts, events and counters, without opening the notebook or original logs and without accepting unknown fields that could carry private content.

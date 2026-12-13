@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs, watch)
 from modules.adapters import generate
 
-VERSION = '0.56.1'
+VERSION = '0.57.0'
 
 
 def connect(home):
@@ -156,6 +156,11 @@ def main(argv=None):
                            help='Write a content-free session summary after a finite run')
     log_watch.add_argument('--checksum', action='store_true',
                            help='Also write SUMMARY-OUTPUT.sha256')
+    watch_compare = sub.add_parser(
+        'watch-session-compare', allow_abbrev=False,
+        help='Compare two strict content-free watch-session exports')
+    watch_compare.add_argument('baseline', type=Path)
+    watch_compare.add_argument('current', type=Path)
     log_summary = sub.add_parser(
         'log-summary', allow_abbrev=False,
         help='Summarize a bounded local log without printing its content')
@@ -579,6 +584,13 @@ def main(argv=None):
     if args.action == 'log-summary':
         try:
             print(logs.summarize(args.path, args.max_bytes))
+            return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'watch-session-compare':
+        try:
+            print(watch.compare_sessions(args.baseline, args.current))
             return 0
         except ValueError as exc:
             print(exc, file=sys.stderr)

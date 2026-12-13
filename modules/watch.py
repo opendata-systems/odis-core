@@ -1,6 +1,8 @@
 """Foreground, in-memory polling of one local append-only log."""
 from datetime import datetime, timezone
+import json
 import os
+import re
 import stat
 import time
 
@@ -10,6 +12,9 @@ from modules import logs
 BATCH_BYTES = 4 * 1024 * 1024
 ANCHOR_BYTES = 64
 MAX_MISSING_POLLS = 3
+MAX_SESSION_BYTES = 64 * 1024
+SESSION_EVENTS = ('started', 'update', 'reset', 'replaced', 'resumed', 'missing')
+UTC_PATTERN = re.compile(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z')
 
 
 def _utc():
@@ -193,6 +198,117 @@ def validate_session_output(output, checksum=False):
         sidecar = str(output) + '.sha256'
         if os.path.lexists(output) or (checksum and os.path.lexists(sidecar)):
             raise ValueError('Destination or checksum exists. Choose a new .json file.')
+
+
+def _session_report(path):
+    """Read one small, stable export and accept only the public session schema."""
+    descriptor = -1
+    try:
+        descriptor = logs.open_log(path)
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > MAX_SESSION_BYTES:
+            raise ValueError
+        fingerprint = logs._fingerprint(metadata)
+        with os.fdopen(descriptor, 'rb') as stream:
+            descriptor = -1
+            content = stream.read(MAX_SESSION_BYTES + 1)
+            if (len(content) != metadata.st_size
+                    or logs._fingerprint(os.fstat(stream.fileno())) != fingerprint):
+                raise ValueError
+
+        def unique_object(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError
+                result[key] = value
+            return result
+
+        report = json.loads(content.decode('utf-8'), object_pairs_hook=unique_object)
+        if not isinstance(report, dict) or report.get('kind') not in logs.KINDS:
+            raise ValueError
+        kind = report['kind']
+        field, labels, _ = logs.KINDS[kind]
+        required = {
+            'kind', 'from_start', 'ended', 'polls', 'lines', 'alert_polls',
+            'limits', 'events', field,
+        }
+        optional = {'started_utc', 'ended_utc', 'duration_ms'}
+        if not required <= report.keys() or report.keys() - required - optional:
+            raise ValueError
+        if type(report['from_start']) is not bool or report['ended'] not in (
+                'polls', 'alert', 'stopped'):
+            raise ValueError
+
+        def count(value, maximum=None):
+            return (type(value) is int and value >= 0
+                    and (maximum is None or value <= maximum))
+
+        if not all(count(report[name]) for name in ('polls', 'lines', 'alert_polls')):
+            raise ValueError
+        if report['polls'] < 1 or report['alert_polls'] > report['polls']:
+            raise ValueError
+        if (not isinstance(report['events'], dict)
+                or set(report['events']) != set(SESSION_EVENTS)
+                or not all(count(value) for value in report['events'].values())
+                or sum(report['events'].values()) != report['polls']):
+            raise ValueError
+        if (not isinstance(report[field], dict)
+                or set(report[field]) != set(labels)
+                or not all(count(value) for value in report[field].values())
+                or sum(report[field].values()) > report['lines']):
+            raise ValueError
+        if (not isinstance(report['limits'], dict)
+                or not set(report['limits']) <= set(labels)
+                or not all(count(value, 9_999_999_999)
+                           for value in report['limits'].values())):
+            raise ValueError
+        has_start = 'started_utc' in report
+        if has_start != ('ended_utc' in report):
+            raise ValueError
+        if has_start and not all(
+                isinstance(report[name], str) and UTC_PATTERN.fullmatch(report[name])
+                for name in ('started_utc', 'ended_utc')):
+            raise ValueError
+        if ('duration_ms' in report
+                and (not has_start or not count(report['duration_ms']))):
+            raise ValueError
+        return report
+    except (OSError, ValueError, UnicodeError, RecursionError, logs.MissingLog):
+        raise ValueError('Invalid watch session report') from None
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
+
+def compare_sessions(baseline_path, current_path):
+    """Compare two strict content-free session exports without reading source logs."""
+    baseline = _session_report(baseline_path)
+    current = _session_report(current_path)
+    if baseline['kind'] != current['kind']:
+        raise ValueError('Watch session kinds do not match')
+    field, _, _ = logs.KINDS[baseline['kind']]
+    result = {
+        'kind': baseline['kind'],
+        'from_start_changed': baseline['from_start'] != current['from_start'],
+        'baseline_ended': baseline['ended'],
+        'current_ended': current['ended'],
+        'limits_changed': baseline['limits'] != current['limits'],
+        'polls_delta': current['polls'] - baseline['polls'],
+        'lines_delta': current['lines'] - baseline['lines'],
+        'alert_polls_delta': current['alert_polls'] - baseline['alert_polls'],
+        'event_deltas': {
+            name: current['events'][name] - baseline['events'][name]
+            for name in SESSION_EVENTS
+        },
+        field + '_deltas': {
+            name: current[field][name] - baseline[field][name]
+            for name in baseline[field]
+        },
+    }
+    if 'duration_ms' in baseline and 'duration_ms' in current:
+        result['duration_ms_delta'] = current['duration_ms'] - baseline['duration_ms']
+    return json.dumps(result, indent=2)
 
 
 def reports(path, kind, from_start, interval, polls, limits=None):

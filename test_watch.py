@@ -189,6 +189,53 @@ class LogWatch(unittest.TestCase):
         self.assertEqual(clock.call_count, 2)
         self.assertEqual(monotonic.call_count, 2)
 
+    def test_session_comparison_accepts_only_strict_content_free_exports(self):
+        baseline_path = self.path.parent / 'baseline.json'
+        current_path = self.path.parent / 'current.json'
+        baseline = watch.Session('severity', False, {'error': 0})
+        baseline.add({'event': 'started', 'lines': 1,
+                      'levels': {'critical': 0, 'error': 1, 'warning': 0,
+                                 'info': 0, 'debug': 0, 'unknown': 0}})
+        watch.export_session(baseline, 'polls', baseline_path)
+        current = watch.Session('severity', True, {'error': 0})
+        current.add({'event': 'started', 'lines': 2,
+                     'levels': {'critical': 0, 'error': 2, 'warning': 0,
+                                'info': 0, 'debug': 0, 'unknown': 0}})
+        current.add({'event': 'update', 'lines': 1,
+                     'levels': {'critical': 0, 'error': 0, 'warning': 1,
+                                'info': 0, 'debug': 0, 'unknown': 0},
+                     'exceeded': []})
+        watch.export_session(current, 'alert', current_path)
+        output = io.StringIO()
+        with redirect_stdout(output), redirect_stderr(output), patch('odis.generate') as model:
+            code = odis.main(['--home', str(self.home), 'watch-session-compare',
+                              str(baseline_path), str(current_path)])
+        self.assertEqual(code, 0, output.getvalue())
+        report = json.loads(output.getvalue())
+        self.assertEqual(report['kind'], 'severity')
+        self.assertTrue(report['from_start_changed'])
+        self.assertEqual(report['polls_delta'], 1)
+        self.assertEqual(report['lines_delta'], 2)
+        self.assertEqual(report['event_deltas']['update'], 1)
+        self.assertEqual(report['levels_deltas']['error'], 1)
+        self.assertIn('duration_ms_delta', report)
+        model.assert_not_called()
+        self.assertFalse(self.home.exists())
+
+        invalid = self.path.parent / 'invalid.json'
+        payload = json.loads(baseline_path.read_text('utf8'))
+        payload.pop('started_utc')
+        payload.pop('ended_utc')
+        payload.pop('duration_ms')
+        payload['private'] = 'secret'
+        invalid.write_text(json.dumps(payload), encoding='utf8')
+        output = io.StringIO()
+        with redirect_stdout(output), redirect_stderr(output):
+            code = odis.main(['--home', str(self.home), 'watch-session-compare',
+                              str(invalid), str(current_path)])
+        self.assertEqual(code, 1)
+        self.assertEqual(output.getvalue(), 'Invalid watch session report\n')
+
     def test_permission_error_is_not_a_rotation_gap(self):
         source = watch.Watch(self.path)
         source.poll()

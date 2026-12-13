@@ -971,3 +971,11 @@ Watch-session exports include `started_utc` and `ended_utc` in `YYYY-MM-DDTHH:MM
 ## 0.56.1 · Monotonic session duration
 
 The same report includes `duration_ms`, measured with the process monotonic clock and frozen at completion. It remains non-negative even if the system UTC clock moves backward, and repeated exports of a stopped desktop session retain the same value. The report does not expose the monotonic clock reading or any intermediate timestamps.
+
+## 0.57.0 · Compare watch sessions offline
+
+```sh
+python3 odis.py watch-session-compare ./baseline-session.json ./current-session.json
+```
+
+The command reads two watch-session exports of the same kind, each limited to 64 KiB and required to match the known content-free schema exactly. It prints signed deltas for duration, polls, lines, alert polls, rotation events and the selected counters, plus flags for changed start mode or limits. It does not open the notebook or source logs, and rejects unknown JSON fields instead of echoing them.

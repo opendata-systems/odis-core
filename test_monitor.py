@@ -165,3 +165,36 @@ class Monitor(unittest.TestCase):
         self.cli('asset-export', '--output', self.home.parent / 'assets.txt', code=1)
         self.cli('asset-export', '--output', self.home.parent / 'invalid.json',
                  '--stale-after', 0, code=1)
+
+    def test_heartbeat_export_is_protected_secret_free_and_verifiable(self):
+        self.cli('asset-add', 'sensitive-server-name')
+        self.cli('heartbeat', 1)
+        self.cli('heartbeat', 1)
+        credential = self.home.parent / 'credential.json'
+        self.cli('agent-enroll', 1, '--output', credential)
+        token = json.loads(credential.read_text(encoding='utf-8'))['token']
+        target = self.home.parent / 'heartbeats.json'
+        output = self.cli('asset-heartbeat-export', 1, '--output', target, '--checksum')
+        self.assertEqual(output, 'Exported 2 heartbeat(s) with SHA-256\n')
+        data = json.loads(target.read_text(encoding='utf-8'))
+        self.assertEqual(set(data), {'asset', 'heartbeats'})
+        self.assertEqual(data['asset'], 1)
+        self.assertEqual([row['id'] for row in data['heartbeats']], [2, 1])
+        self.assertTrue(all(set(row) == {'id', 'asset', 'received_utc'}
+                            for row in data['heartbeats']))
+        serialized = target.read_text(encoding='utf-8')
+        self.assertNotIn('sensitive-server-name', serialized)
+        self.assertNotIn(token, serialized)
+        self.assertNotIn('token_hash', serialized)
+        self.assertNotIn('key_hash', serialized)
+        self.assertEqual(self.cli('verify-export', target), 'Export checksum verified\n')
+        if os.name == 'posix':
+            self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(Path(str(target) + '.sha256').stat().st_mode & 0o777, 0o600)
+        before = target.read_bytes()
+        self.cli('asset-heartbeat-export', 1, '--output', target, code=1)
+        self.assertEqual(target.read_bytes(), before)
+        self.cli('asset-heartbeat-export', 99, '--output',
+                 self.home.parent / 'missing.json', code=1)
+        self.cli('asset-heartbeat-export', 1, '--output',
+                 self.home.parent / 'heartbeats.txt', code=1)

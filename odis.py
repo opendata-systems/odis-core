@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor)
 from modules.adapters import generate
 
-VERSION = '0.19.1'
+VERSION = '0.20.0'
 
 
 def connect(home):
@@ -42,6 +42,8 @@ def run(db, args):
         return monitor.assets(db, args.stale_after)
     if args.action == 'asset-export':
         return monitor.export_file(db, args.output, args.stale_after, args.checksum)
+    if args.action == 'asset-heartbeat-export':
+        return monitor.export_heartbeat_file(db, args.id, args.output, args.checksum)
     if args.action == 'history':
         return history.records(db, before=args.before, limit=args.limit, kind=args.kind)
     if args.action == 'clear-responses':
@@ -128,6 +130,12 @@ def main(argv=None):
     asset_export.add_argument('--stale-after', type=int, default=300, metavar='SECONDS')
     asset_export.add_argument('--checksum', action='store_true',
                               help='Also create OUTPUT.sha256 without overwriting files')
+    heartbeat_export = sub.add_parser('asset-heartbeat-export', allow_abbrev=False,
+                                      help='Write one asset heartbeat history to new JSON')
+    heartbeat_export.add_argument('id', type=int)
+    heartbeat_export.add_argument('--output', type=Path, required=True)
+    heartbeat_export.add_argument('--checksum', action='store_true',
+                                  help='Also create OUTPUT.sha256 without overwriting files')
     sub.add_parser('image-preview', help='Inspect a PNG offline').add_argument('path', type=Path)
     vision = sub.add_parser('vision', help='Review one PNG and question before local inference',
                             allow_abbrev=False)

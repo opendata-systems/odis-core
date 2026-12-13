@@ -208,3 +208,45 @@ def export_file(db, path, stale_after=300, checksum=False):
             raise
     suffix = ' with SHA-256' if checksum else ''
     return f'Exported {len(rows)} asset(s){suffix}'
+
+
+def export_heartbeat_file(db, asset_id, path, checksum=False):
+    """Export one asset's event metadata without credentials or receipt hashes."""
+    path = Path(path)
+    if path.suffix.lower() != '.json':
+        raise ValueError('Choose a new .json file')
+    if not 1 <= asset_id <= 9223372036854775807 or not db.execute(
+            'SELECT 1 FROM assets WHERE id=?', (asset_id,)).fetchone():
+        raise ValueError('Asset not found')
+    rows = [dict(zip(('id', 'asset', 'received_utc'), row)) for row in db.execute(
+        '''SELECT id,asset_id,received_utc FROM heartbeats
+           WHERE asset_id=? ORDER BY id DESC''', (asset_id,))]
+    sidecar = Path(str(path) + '.sha256')
+    with tempfile.TemporaryDirectory(dir=path.parent, prefix='.odis-') as folder:
+        staged = Path(folder) / 'heartbeats.json'
+        with open(staged, 'x', encoding='utf-8',
+                  opener=lambda name, flags: os.open(name, flags, 0o600)) as out:
+            json.dump({'asset': asset_id, 'heartbeats': rows}, out,
+                      ensure_ascii=False, indent=2)
+            out.write('\n')
+        staged_checksum = Path(folder) / 'heartbeats.json.sha256'
+        if checksum:
+            with open(staged_checksum, 'x', encoding='ascii',
+                      opener=lambda name, flags: os.open(name, flags, 0o600)) as out:
+                out.write(_file_digest(staged) + '\n')
+        published = False
+        try:
+            os.link(staged, path)
+            published = True
+            if checksum:
+                os.link(staged_checksum, sidecar)
+        except FileExistsError:
+            if published:
+                _remove_own_link(staged, path)
+            raise ValueError('Destination or checksum exists. Choose a new .json file.') from None
+        except OSError:
+            if published:
+                _remove_own_link(staged, path)
+            raise
+    suffix = ' with SHA-256' if checksum else ''
+    return f'Exported {len(rows)} heartbeat(s){suffix}'

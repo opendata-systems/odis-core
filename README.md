@@ -358,3 +358,14 @@ Both CLI and authenticated loopback API return only event ID, asset ID and recei
 ## 0.19.1 · Desktop heartbeat timeline
 
 Select one row in **Assets** and choose **Heartbeat history…** to inspect its event metadata in pages of 25. **Older** and **Newer** issue explicit local CLI reads; the window does not poll in the background. It displays only event ID and received UTC time, and never exposes collector credentials, receipt hashes or model output.
+
+## 0.20.0 · Verifiable heartbeat exports
+
+Export the complete event timeline for one asset to a new protected file:
+
+```sh
+python3 odis.py asset-heartbeat-export 1 --output ./asset-1-heartbeats.json --checksum
+python3 odis.py verify-export ./asset-1-heartbeats.json
+```
+
+The JSON contains the asset ID plus event IDs and received UTC times. It excludes the asset name, collector token, token hash and idempotency receipts. JSON and sidecar use mode `0600` on POSIX, existing destinations are never replaced, and a sidecar conflict rolls back the new JSON. Verification detects later changes but does not authenticate who created the export.

@@ -149,3 +149,7 @@ CLI and authenticated loopback clients can page through one asset's heartbeat ev
 ## 0.19.1 · Desktop heartbeat timeline
 
 The asset dashboard opens a manually paged, read-only event timeline for the selected asset through the same CLI metadata path. Pages show only event ID and received UTC time, never query in the background, and preserve the existing stable cursor behavior without changing the database.
+
+## 0.20.0 · Verifiable heartbeat exports
+
+The CLI writes one asset's complete heartbeat event metadata to a new mode-0600 JSON file with an optional SHA-256 sidecar. The no-overwrite export contains only the asset ID and event IDs with received UTC times—never the asset name, collector credentials, token hashes or idempotency receipts—and leaves the database unchanged.

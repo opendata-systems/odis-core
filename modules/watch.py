@@ -16,6 +16,8 @@ MAX_MISSING_POLLS = 3
 MAX_SESSION_BYTES = 64 * 1024
 SESSION_EVENTS = ('started', 'update', 'reset', 'replaced', 'resumed', 'missing')
 UTC_PATTERN = re.compile(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z')
+SESSION_FORMAT = 'odis-watch-session-v1'
+COMPARISON_FORMAT = 'odis-watch-session-comparison-v1'
 
 
 def _utc():
@@ -185,6 +187,7 @@ class Session:
         if self.ended is None:
             raise ValueError('Stop the watch session before export')
         return {
+            'format': SESSION_FORMAT,
             'kind': self.kind,
             'from_start': self.from_start,
             'started_utc': self.started_utc,
@@ -249,8 +252,10 @@ def _session_report(path):
             'kind', 'from_start', 'ended', 'polls', 'lines', 'alert_polls',
             'limits', 'events', field,
         }
-        optional = {'started_utc', 'ended_utc', 'duration_ms'}
+        optional = {'format', 'started_utc', 'ended_utc', 'duration_ms'}
         if not required <= report.keys() or report.keys() - required - optional:
+            raise ValueError
+        if 'format' in report and report['format'] != SESSION_FORMAT:
             raise ValueError
         if type(report['from_start']) is not bool or report['ended'] not in (
                 'polls', 'alert', 'stopped'):
@@ -305,6 +310,7 @@ def compare_sessions(baseline_path, current_path):
         raise ValueError('Watch session kinds do not match')
     field, _, _ = logs.KINDS[baseline['kind']]
     result = {
+        'format': COMPARISON_FORMAT,
         'kind': baseline['kind'],
         'baseline_sha256': baseline_sha256,
         'current_sha256': current_sha256,

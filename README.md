@@ -1007,3 +1007,7 @@ The protected mode-`0600` report includes SHA-256 hashes of both exact session-e
 ## 0.57.4 · Export the reviewed desktop comparison
 
 The watch-session comparison window can write the displayed report through **Export reviewed comparison…**, optionally with a `.sha256` sidecar. The export is bound to both hashes shown in the window and is refused if either selected session file changed after review. Cancelled or failed exports create no file, and selected paths remain absent from the report and window.
+
+## 0.58.0 · Versioned watch-session formats
+
+New session reports contain `"format": "odis-watch-session-v1"`; comparison reports use `"odis-watch-session-comparison-v1"`. Strict readers reject any other declared value so a future schema cannot be mistaken for the current one. Legacy session exports without `format` remain valid inputs, and the change does not touch the database or original logs.

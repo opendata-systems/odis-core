@@ -461,3 +461,7 @@ The CLI writes a protected mode-0600 no-overwrite comparison with optional SHA-2
 ## 0.57.4 · Desktop comparison export
 
 The read-only desktop comparison window can explicitly publish the displayed report with an optional checksum. Export is bound to both displayed input hashes and fails if either selected session file changes, while cancellation and validation failure create no output and no path or original log data enters the report.
+
+## 0.58.0 · Versioned watch-session formats
+
+New session and comparison exports carry distinct fixed v1 format identifiers so strict offline readers can reject unsupported future or untrusted schemas without guessing. Existing session exports without a format field remain readable and comparable; no database, path, source-log content or model behavior changes.

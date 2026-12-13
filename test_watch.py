@@ -127,6 +127,7 @@ class LogWatch(unittest.TestCase):
         self.assertGreaterEqual(ended, started)
         self.assertGreaterEqual(duration, 0)
         self.assertEqual(report, {
+            'format': watch.SESSION_FORMAT,
             'kind': 'severity', 'from_start': True, 'ended': 'polls',
             'polls': 2, 'lines': 3, 'alert_polls': 2,
             'limits': {'error': 0},
@@ -212,6 +213,7 @@ class LogWatch(unittest.TestCase):
                               str(baseline_path), str(current_path)])
         self.assertEqual(code, 0, output.getvalue())
         report = json.loads(output.getvalue())
+        self.assertEqual(report['format'], watch.COMPARISON_FORMAT)
         self.assertEqual(report['kind'], 'severity')
         self.assertTrue(report['from_start_changed'])
         self.assertEqual(report['polls_delta'], 1)
@@ -260,6 +262,18 @@ class LogWatch(unittest.TestCase):
                               str(invalid), str(current_path)])
         self.assertEqual(code, 1)
         self.assertEqual(output.getvalue(), 'Invalid watch session report\n')
+
+        legacy = self.path.parent / 'legacy.json'
+        payload.pop('private')
+        payload.pop('format')
+        legacy.write_text(json.dumps(payload), encoding='utf8')
+        legacy_report = json.loads(watch.compare_sessions(legacy, baseline_path))
+        self.assertEqual(legacy_report['format'], watch.COMPARISON_FORMAT)
+        invalid_format = self.path.parent / 'invalid-format.json'
+        payload['format'] = 'future-or-untrusted'
+        invalid_format.write_text(json.dumps(payload), encoding='utf8')
+        with self.assertRaisesRegex(ValueError, '^Invalid watch session report$'):
+            watch.compare_sessions(invalid_format, baseline_path)
 
         def check(*options, code):
             output = io.StringIO()

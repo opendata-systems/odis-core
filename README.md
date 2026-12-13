@@ -1,4 +1,7 @@
 # ODIS Core
+
+**1.0 release preparation** · [Release notes and verification steps](RELEASE-1.0.md). Only a published GitHub Release marks the stable build.
+
 **OpenData Intelligence System** · [Русский](README.ru.md)
 
 Inspect local logs, track heartbeats and review notes offline. You choose which requests go to a local model. Run `python3 odis.py --version` to check your copy.

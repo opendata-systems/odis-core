@@ -551,7 +551,7 @@ python3 odis.py log-summary ./synthetic-server.log
 python3 odis.py log-summary ./synthetic-server.log --max-bytes 1048576
 ```
 
-The JSON contains byte, total-line and non-empty-line counts; normalized `critical`, `error`, `warning`, `info`, `debug` and `unknown` counts; and SHA-256. The first standalone ASCII severity word on each non-empty line is used (`FATAL` maps to critical and `TRACE` to debug). Input is limited to 64 MiB, must be a regular file and, where supported, cannot be a symlink. The command prints neither paths nor log content, creates no notebook, uses no network or model, and is a coarse inventory—not an intrusion verdict. Start with synthetic or approved logs that do not contain unnecessary personal data.
+The JSON contains byte, total-line and non-empty-line counts; normalized `critical`, `error`, `warning`, `info`, `debug` and `unknown` counts; and SHA-256. The first standalone ASCII severity word on each non-empty line is used (`FATAL` maps to critical and `TRACE` to debug). Input is limited to 1 GiB with a separate 1 MiB maximum logical line, must be a regular file and, where supported, cannot be a symlink. Fixed 64 KiB chunks keep memory bounded. The command prints neither paths nor log content, creates no notebook, uses no network or model, and is a coarse inventory—not an intrusion verdict. Start with synthetic or approved logs that do not contain unnecessary personal data.
 
 ## 0.32.1 · Verifiable log summary export
 
@@ -587,7 +587,11 @@ Compare an approved baseline and current log without emitting either file's line
 python3 odis.py log-compare ./baseline.log ./current.log
 ```
 
-The JSON contains the two SHA-256 values, a `changed` flag, and signed deltas for bytes, total and non-empty lines, and every normalized severity. Each input independently uses the same regular-file, no-follow and 64 MiB protections. Paths and content are not printed or stored, no notebook is created, and negative values are expected when the current log contains fewer matching lines. Deltas are review context, not proof of an attack or outage.
+The JSON contains the two SHA-256 values, a `changed` flag, and signed deltas for bytes, total and non-empty lines, and every normalized severity. Each input independently uses the same regular-file, no-follow, 1 GiB file and 1 MiB line protections. Paths and content are not printed or stored, no notebook is created, and negative values are expected when the current log contains fewer matching lines. Deltas are review context, not proof of an attack or outage.
+
+## 0.36.0 · Large streaming log inspection
+
+All log summary, check, comparison and export commands use the same fixed-memory reader: 64 KiB chunks, at most 1 GiB per file and at most 1 MiB per logical line. Severity tokens split across chunks are classified identically to small files, the SHA-256 covers the exact input bytes, and a file that grows beyond the chosen `--max-bytes` limit is rejected. Existing JSON fields and command semantics are unchanged.
 
 ## 0.34.1 · Verifiable log comparison export
 

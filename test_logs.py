@@ -57,6 +57,25 @@ class LogSummary(unittest.TestCase):
             self.assertEqual(result['levels']['error'], 0)
             self.assertEqual(result['levels']['unknown'], 2)
 
+    def test_chunked_reader_handles_boundaries_with_fixed_line_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            path = folder / 'chunked.log'
+            prefix = b'x' * (64 * 1024 - 3)
+            content = prefix + b' ERROR split across chunk boundary\nINFO next\n'
+            path.write_bytes(content)
+            result = json.loads(self.cli(folder / 'unused', 'log-summary', path))
+            self.assertEqual(result['bytes'], len(content))
+            self.assertEqual(result['lines'], 2)
+            self.assertEqual(result['levels']['error'], 1)
+            self.assertEqual(result['levels']['info'], 1)
+            self.assertEqual(result['sha256'], hashlib.sha256(content).hexdigest())
+            oversized = folder / 'oversized-line.log'
+            oversized.write_bytes(b'x' * (1024 * 1024 + 1))
+            output = self.cli(folder / 'unused', 'log-summary', oversized, code=1)
+            self.assertIn('line exceeds', output)
+            self.assertNotIn(str(oversized), output)
+
     def test_limit_and_input_fail_without_disclosing_path(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
@@ -67,6 +86,10 @@ class LogSummary(unittest.TestCase):
             self.assertIn('exceeds', output)
             self.assertNotIn(str(path), output)
             output = self.cli(home, 'log-summary', path, '--max-bytes', 0, code=1)
+            self.assertIn('limit', output)
+            self.assertNotIn(str(path), output)
+            output = self.cli(home, 'log-summary', path,
+                              '--max-bytes', 1024 * 1024 * 1024 + 1, code=1)
             self.assertIn('limit', output)
             self.assertNotIn(str(path), output)
             output = self.cli(home, 'log-summary', folder / 'missing.log', code=1)

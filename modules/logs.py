@@ -8,7 +8,9 @@ import stat
 import tempfile
 
 
-MAX_BYTES = 64 * 1024 * 1024
+MAX_BYTES = 1024 * 1024 * 1024
+MAX_LINE_BYTES = 1024 * 1024
+CHUNK_BYTES = 64 * 1024
 LEVEL_PATTERN = re.compile(
     rb'(?<![A-Za-z0-9_])(CRITICAL|FATAL|ERROR|WARN(?:ING)?|INFO|DEBUG|TRACE)'
     rb'(?![A-Za-z0-9_])', re.IGNORECASE)
@@ -31,7 +33,7 @@ def _level(line):
 
 
 def summarize(path, max_bytes=MAX_BYTES):
-    """Return content-free counts and a digest without retaining log lines."""
+    """Return content-free counts with fixed-memory chunked log reading."""
     if not 1 <= max_bytes <= MAX_BYTES:
         raise ValueError(f'Log byte limit must be 1–{MAX_BYTES}')
     flags = os.O_RDONLY
@@ -47,6 +49,17 @@ def summarize(path, max_bytes=MAX_BYTES):
     total = 0
     lines = 0
     nonempty = 0
+    pending = b''
+
+    def record(line):
+        nonlocal lines, nonempty
+        if len(line) > MAX_LINE_BYTES:
+            raise ValueError(f'Log line exceeds the {MAX_LINE_BYTES}-byte limit')
+        lines += 1
+        if line.strip():
+            nonempty += 1
+            counts[_level(line)] += 1
+
     try:
         metadata = os.fstat(descriptor)
         if not stat.S_ISREG(metadata.st_mode):
@@ -55,15 +68,20 @@ def summarize(path, max_bytes=MAX_BYTES):
             raise ValueError('Log file exceeds the configured byte limit')
         with os.fdopen(descriptor, 'rb') as stream:
             descriptor = -1
-            for line in stream:
-                total += len(line)
+            for chunk in iter(lambda: stream.read(CHUNK_BYTES), b''):
+                total += len(chunk)
                 if total > max_bytes:
                     raise ValueError('Log file exceeds the configured byte limit')
-                digest.update(line)
-                lines += 1
-                if line.strip():
-                    nonempty += 1
-                    counts[_level(line)] += 1
+                digest.update(chunk)
+                parts = (pending + chunk).split(b'\n')
+                pending = parts.pop()
+                for line in parts:
+                    record(line)
+                if len(pending) > MAX_LINE_BYTES:
+                    raise ValueError(
+                        f'Log line exceeds the {MAX_LINE_BYTES}-byte limit')
+            if pending:
+                record(pending)
     except OSError:
         raise ValueError('Cannot read log file') from None
     finally:

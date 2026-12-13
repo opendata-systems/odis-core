@@ -265,3 +265,7 @@ The local log-summary window explicitly selects a baseline and displays only the
 ## 0.35.0 · Machine-readable log regression check
 
 The offline CLI emits the same content-free comparison and exits with status 2 only when critical or error counts increase from the baseline, 0 otherwise, and 1 for invalid input or runtime failure. It creates no scheduler or notebook and treats worsening lexical counts as review signals, not incident proof.
+
+## 0.36.0 · Large streaming log inspection
+
+All offline log summary, check, comparison and export paths now stream fixed 64 KiB chunks for files up to 1 GiB, with a separate 1 MiB maximum logical line. Counts and first-severity classification remain compatible while memory stays bounded, growing files still respect the explicit byte limit and no content, path, notebook data, network request or model call is introduced.

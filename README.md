@@ -1,5 +1,5 @@
 # ODIS Core
-**OpenData Intelligence System** · 0.14.0 · [Русский](README.ru.md)
+**OpenData Intelligence System** · 0.14.1 · [Русский](README.ru.md)
 
 A small local notebook for exploring how much context an AI assistant needs. Choose a note, inspect it offline, then decide whether a local model may read it.
 
@@ -241,3 +241,16 @@ curl -H "Authorization: Bearer $ODIS_API_TOKEN" http://127.0.0.1:8765/v1/status
 The service binds only to `127.0.0.1`. `/health` returns status and version. `/v1/status` returns counts for notes, plans and runs plus the latest run time. It never returns note text, prompts, model names or responses. POST, PUT, PATCH and DELETE are rejected. Responses disable caching and the built-in access log is silent, so the authorization header is not logged by ODIS.
 
 Use a 32–256 character printable ASCII token supplied through a protected environment. Do not put it in a URL, commit it or reuse it elsewhere. This prototype has no TLS, users, remote access or rate limiting. Keep it on loopback; network exposure requires a separately reviewed authentication and transport design.
+
+## 0.14.1 · Read-only history API
+
+Authenticated clients can request run metadata without stored answers or source content.
+
+```sh
+curl -H "Authorization: Bearer $ODIS_API_TOKEN" \
+  "http://127.0.0.1:8765/v1/history?limit=25&kind=plan"
+curl -H "Authorization: Bearer $ODIS_API_TOKEN" \
+  "http://127.0.0.1:8765/v1/history?limit=25&before=81"
+```
+
+The response contains `runs` and `next_before`. Use the latter as the next exclusive cursor; an additional request can return an empty page. Limits are 1–50 and `kind` is `plan` or `vision`. Unknown, blank or repeated query parameters are rejected. Metadata includes run type, adapter, plan ID when present, model and UTC time. It never includes a saved response, note, prompt, image, path or digest.

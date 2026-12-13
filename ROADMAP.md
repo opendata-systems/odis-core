@@ -101,3 +101,7 @@ The desktop plan form selects and displays the text adapter before saving a revi
 ## 0.14.0 · Authenticated local status API
 
 A long-running standard-library HTTP service binds only to 127.0.0.1. Health is content-free. Authenticated status reports version and notebook row counts without notes, prompts, models or responses. The bearer token comes from the environment, is never stored, and is required before the notebook is created. All mutation methods are rejected.
+
+## 0.14.1 · Read-only history API
+
+Authenticated clients can page through run metadata with the same 1–50 limit, exclusive ID cursor and plan or vision filter as the CLI. Responses and source content are never returned. Query names, values and duplicates are validated before opening the database.

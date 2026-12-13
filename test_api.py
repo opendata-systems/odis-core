@@ -1,9 +1,10 @@
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import closing, redirect_stderr, redirect_stdout
 import http.client
 import io
 import json
 import os
 from pathlib import Path
+import sqlite3
 from threading import Thread
 import tempfile
 import unittest
@@ -65,6 +66,34 @@ class LocalAPI(unittest.TestCase):
         self.assertEqual(self.request('/missing')[0], 404)
         self.assertEqual(self.server.server_address[0], '127.0.0.1')
 
+    def test_history_metadata_paging_and_filters(self):
+        with closing(sqlite3.connect(self.home / 'memory.sqlite3')) as db, db:
+            db.executemany('''INSERT INTO runs(plan_id,model,response,kind,adapter)
+                              VALUES (?,?,?,?,?)''', [
+                (1, 'private-model', 'private answer', 'plan', 'ollama'),
+                (0, 'vision-model', None, 'vision', 'ollama'),
+                (2, 'other-model', None, 'plan', 'openai-local'),
+            ])
+        status, _, body = self.request('/v1/history?limit=2', self.token)
+        self.assertEqual(status, 200)
+        self.assertEqual([row['id'] for row in body['runs']], [3, 2])
+        self.assertEqual(body['next_before'], 2)
+        self.assertTrue(all('response' not in row for row in body['runs']))
+        self.assertNotIn('private answer', json.dumps(body))
+        status, _, body = self.request('/v1/history?limit=2&before=2&kind=plan', self.token)
+        self.assertEqual(status, 200)
+        self.assertEqual([row['id'] for row in body['runs']], [1])
+        self.assertEqual(body['runs'][0]['adapter'], 'ollama')
+        self.assertIsNone(self.request('/v1/history?before=1', self.token)[2]['next_before'])
+
+    def test_history_query_is_strict(self):
+        for query in ('limit=0', 'limit=51', 'limit=x', 'before=0', 'before=x',
+                      'kind=', 'kind=other', 'limit=1&limit=2', 'unknown=1'):
+            with self.subTest(query=query):
+                status, _, body = self.request('/v1/history?' + query, self.token)
+                self.assertEqual((status, body), (400, {'error': 'invalid_query'}))
+        self.assertEqual(self.request('/v1/history?limit=1')[0], 401)
+
 
 class ServeCommand(unittest.TestCase):
     def test_token_required_before_creating_notebook(self):
@@ -82,5 +111,5 @@ class ServeCommand(unittest.TestCase):
             token = 't' * 32
             with patch.dict(os.environ, {'ODIS_API_TOKEN': token}, clear=True):
                 self.assertEqual(odis.main(['--home', str(home), 'serve', '--port', '8765']), 0)
-            serve.assert_called_once_with(home / 'memory.sqlite3', 8765, token, '0.14.0')
+            serve.assert_called_once_with(home / 'memory.sqlite3', 8765, token, '0.14.1')
             self.assertTrue((home / 'memory.sqlite3').is_file())

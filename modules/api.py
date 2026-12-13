@@ -5,7 +5,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import sqlite3
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
+
+from modules import history
 
 
 def validate_token(token):
@@ -32,6 +34,25 @@ def _status(database, version):
         latest = db.execute('SELECT MAX(created_utc) FROM runs').fetchone()[0]
     return {'service': 'odis', 'version': version, 'counts': counts,
             'latest_run_utc': latest}
+
+
+def _history(database, query):
+    values = parse_qs(query, keep_blank_values=True)
+    if set(values) - {'limit', 'before', 'kind'} or any(len(items) != 1 for items in values.values()):
+        raise ValueError('Invalid history query')
+    try:
+        limit = int(values.get('limit', ['25'])[0])
+        before_value = values.get('before', [None])[0]
+        before = None if before_value is None else int(before_value)
+    except (TypeError, ValueError):
+        raise ValueError('Invalid history query') from None
+    kind = values.get('kind', [None])[0]
+    if kind == '':
+        raise ValueError('Invalid history query')
+    uri = database.resolve().as_uri() + '?mode=ro'
+    with closing(sqlite3.connect(uri, uri=True)) as db:
+        runs = json.loads(history.records(db, before=before, limit=limit, kind=kind))
+    return {'runs': runs, 'next_before': runs[-1]['id'] if runs else None}
 
 
 def make_server(database, port, token, version):
@@ -66,18 +87,23 @@ def make_server(database, port, token, version):
             return hmac.compare_digest(supplied, expected)
 
         def do_GET(self):
-            path = urlsplit(self.path).path
+            request = urlsplit(self.path)
+            path = request.path
             if path == '/health':
                 self.reply(200, {'status': 'ok', 'version': version})
                 return
-            if path != '/v1/status':
+            if path not in ('/v1/status', '/v1/history'):
                 self.reply(404, {'error': 'not_found'})
                 return
             if not self.authorized():
                 self.reply(401, {'error': 'unauthorized'}, authenticate=True)
                 return
             try:
-                self.reply(200, _status(database, version))
+                body = (_status(database, version) if path == '/v1/status'
+                        else _history(database, request.query))
+                self.reply(200, body)
+            except ValueError:
+                self.reply(400, {'error': 'invalid_query'})
             except sqlite3.Error:
                 self.reply(503, {'error': 'database_unavailable'})
 

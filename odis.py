@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.50.1'
+VERSION = '0.50.2'
 
 
 def connect(home):
@@ -131,6 +131,8 @@ def main(argv=None):
         help='Send one synthetic text smoke check to a selected local adapter')
     adapter_check.add_argument('--adapter', choices=adapters.NAMES, required=True)
     adapter_check.add_argument('--model', required=True)
+    adapter_check.add_argument(
+        '--modality', choices=('text', 'vision'), default='text')
     adapter_check.add_argument('--allow-local', action='store_true')
     server = sub.add_parser('serve', help='Run the authenticated loopback API')
     server.add_argument('--port', type=int, default=8765)
@@ -499,14 +501,22 @@ def main(argv=None):
             if not args.allow_local:
                 raise PermissionError(
                     'Use --allow-local for a synthetic adapter check')
-            generate(args.adapter, args.model, 'Reply with the word ODIS.')
-            print(json.dumps({'adapter': args.adapter, 'text': 'passed'}))
+            if not adapters.supports(args.adapter, args.modality):
+                raise ValueError('Selected adapter does not support this modality')
+            if args.modality == 'vision':
+                generate(
+                    args.adapter, args.model, 'Name the dominant color.',
+                    image=images.synthetic_red_square().data)
+            else:
+                generate(args.adapter, args.model, 'Reply with the word ODIS.')
+            print(json.dumps({
+                'adapter': args.adapter, args.modality: 'passed'}))
             return 0
         except PermissionError as exc:
             print(exc, file=sys.stderr)
             return 1
         except (ValueError, OSError, http.client.HTTPException, TimeoutError):
-            print('Local adapter text check failed', file=sys.stderr)
+            print('Local adapter check failed', file=sys.stderr)
             return 1
     if args.action == 'agent-heartbeat':
         try:

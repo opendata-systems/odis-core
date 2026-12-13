@@ -854,6 +854,17 @@ python3 odis.py adapter-check --adapter openai-local --model MODEL --allow-local
 
 Without `--allow-local`, no request is sent. The command validates the adapter and model first, then makes exactly one request through the existing fixed loopback transport. It opens no notebook, records no run and prints neither the model name nor the reply. Success returns only the public adapter name and `text: passed`; failures use one fixed message without exception details. This checks transport and a nonempty completed reply, not model accuracy, privacy, locality of the server's own backend or vision support. There is no retry, discovery or remote fallback.
 
+## 0.50.2 · Capability-gated synthetic vision check
+
+Select vision for an explicitly trusted installed model:
+
+```sh
+python3 odis.py adapter-check --adapter ollama --model VISION_MODEL \
+  --modality vision --allow-local
+```
+
+The shared registry rejects a text-only adapter such as `openai-local` before connecting. A vision-capable adapter receives exactly one deterministic metadata-free 64×64 red PNG and the fixed question `Name the dominant color.` The notebook is not opened, and the image, model name and reply are neither printed nor stored. Success returns only the adapter name and `vision: passed`; failure uses the same fixed detail-free message. The result verifies transport and a nonempty completed reply, not visual accuracy or backend locality.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

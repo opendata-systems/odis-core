@@ -35,6 +35,16 @@ def _chunk(kind, body):
             struct.pack('>I', zlib.crc32(kind + body)))
 
 
+def synthetic_red_square():
+    """Build the fixed metadata-free PNG used by explicit vision smoke checks."""
+    width = height = 64
+    header = struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0)
+    rows = (b'\0' + b'\xff\0\0' * width) * height
+    data = (SIGNATURE + _chunk(b'IHDR', header) +
+            _chunk(b'IDAT', zlib.compress(rows)) + _chunk(b'IEND', b''))
+    return Snapshot(width, height, data)
+
+
 def load(path):
     if not path.is_file():
         raise ValueError('Select a regular PNG file')

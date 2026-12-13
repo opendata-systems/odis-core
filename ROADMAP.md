@@ -385,3 +385,7 @@ A single fixed registry describes text and vision support plus the loopback tran
 ## 0.50.1 · Consent-gated local adapter smoke check
 
 The CLI can send one fixed synthetic text prompt to either registered adapter only with explicit `--allow-local`. It validates the adapter and model before connecting, opens no notebook, stores nothing and returns only the adapter name with a passed state; replies, model names and exception details are suppressed on both success and failure, and no retry, discovery or remote fallback is added.
+
+## 0.50.2 · Capability-gated synthetic vision check
+
+The same consent-gated adapter check can select vision. The registry rejects text-only adapters before connecting, while a vision-capable adapter receives one deterministic metadata-free red PNG and fixed question. The image, model and reply are never printed or stored, the notebook remains unopened and the fixed failure path exposes no exception details.

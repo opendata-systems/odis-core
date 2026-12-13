@@ -45,6 +45,14 @@ class Images(unittest.TestCase):
         self.file.write_bytes(png(color=6, rows=b'\0\xff\0\0\xff'))
         self.assertEqual(images.load(self.file).data, self.file.read_bytes())
 
+    def test_synthetic_red_square_is_deterministic_metadata_free_png(self):
+        first = images.synthetic_red_square()
+        second = images.synthetic_red_square()
+        self.assertEqual((first.width, first.height), (64, 64))
+        self.assertEqual(first, second)
+        self.file.write_bytes(first.data)
+        self.assertEqual(images.load(self.file), first)
+
     def test_invalid(self):
         for i, raw in enumerate([b'not png', png()[:-1], png() + b'junk',
                                  png()[:-1] + b'X', png(width=0), png(height=2049),

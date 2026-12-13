@@ -67,7 +67,36 @@ class OpenAILocal(unittest.TestCase):
                     '--home', str(home), 'adapter-check',
                     '--adapter', 'ollama', '--model', 'private-model',
                     '--allow-local']), 1)
-            self.assertEqual(stream.getvalue(), 'Local adapter text check failed\n')
+            self.assertEqual(stream.getvalue(), 'Local adapter check failed\n')
+            self.assertNotIn('sensitive', stream.getvalue())
+            self.assertNotIn('private-model', stream.getvalue())
+            self.assertFalse(home.exists())
+
+    def test_adapter_check_uses_registry_for_synthetic_vision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / 'unused'
+            stream = io.StringIO()
+            with patch('odis.generate') as generate, \
+                    redirect_stdout(stream), redirect_stderr(stream):
+                self.assertEqual(odis.main([
+                    '--home', str(home), 'adapter-check',
+                    '--adapter', 'openai-local', '--model', 'private-model',
+                    '--modality', 'vision', '--allow-local']), 1)
+            generate.assert_not_called()
+            self.assertEqual(stream.getvalue(), 'Local adapter check failed\n')
+            stream = io.StringIO()
+            with patch('odis.generate', return_value='sensitive vision reply') as generate, \
+                    redirect_stdout(stream), redirect_stderr(stream):
+                self.assertEqual(odis.main([
+                    '--home', str(home), 'adapter-check',
+                    '--adapter', 'ollama', '--model', 'private-model',
+                    '--modality', 'vision', '--allow-local']), 0)
+            call = generate.call_args
+            self.assertEqual(
+                call.args, ('ollama', 'private-model', 'Name the dominant color.'))
+            self.assertTrue(call.kwargs['image'].startswith(b'\x89PNG\r\n\x1a\n'))
+            report = json.loads(stream.getvalue())
+            self.assertEqual(report, {'adapter': 'ollama', 'vision': 'passed'})
             self.assertNotIn('sensitive', stream.getvalue())
             self.assertNotIn('private-model', stream.getvalue())
             self.assertFalse(home.exists())

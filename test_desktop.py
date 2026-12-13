@@ -662,10 +662,13 @@ class Window(unittest.TestCase):
                 view.image()
             self.assertTrue(view.vision.instate(['!disabled']))
             view.adapter.set('openai-local')
-            with patch('desktop.messagebox.showerror') as error:
-                view.vision.invoke()
-                self.assertIn('Ollama', error.call_args.args[1])
+            view.adapter.event_generate('<<ComboboxSelected>>')
+            root.update()
+            self.assertTrue(view.vision.instate(['disabled']))
             view.adapter.set('ollama')
+            view.adapter.event_generate('<<ComboboxSelected>>')
+            root.update()
+            self.assertTrue(view.vision.instate(['!disabled']))
             with patch('desktop.messagebox.showerror') as error:
                 view.vision.invoke()
                 error.assert_called_once()

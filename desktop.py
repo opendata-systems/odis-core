@@ -1076,6 +1076,7 @@ class Review:
         self.adapter = ttk.Combobox(controls, state='readonly', values=adapters.NAMES, width=12)
         self.adapter.current(0)
         self.adapter.pack(side='left')
+        self.adapter.bind('<<ComboboxSelected>>', self.adapter_changed)
         ttk.Label(controls, text='Model').pack(side='left', padx=10)
         self.model = ttk.Entry(controls)
         self.model.pack(side='left', fill='x', expand=True)
@@ -1170,7 +1171,15 @@ class Review:
         self.output.image_create('end', image=self.thumbnail)
         self.output.configure(state='disabled')
         self.output.see('1.0')
-        self.vision.configure(state='normal')
+        self.update_vision_state()
+
+    def update_vision_state(self):
+        enabled = (self.snapshot is not None and
+                   adapters.supports(self.adapter.get(), 'vision'))
+        self.vision.configure(state='normal' if enabled else 'disabled')
+
+    def adapter_changed(self, event=None):
+        self.update_vision_state()
 
     def review_image(self):
         snapshot = self.snapshot
@@ -1178,8 +1187,8 @@ class Review:
             return
         model = self.model.get().strip()
         try:
-            if self.adapter.get() != 'ollama':
-                raise ValueError('PNG questions use the Ollama adapter')
+            if not adapters.supports(self.adapter.get(), 'vision'):
+                raise ValueError('The selected adapter supports text only')
             check_model(model)
             question = simpledialog.askstring('Offline PNG review', 'Question for ' + model,
                                               parent=self.output.winfo_toplevel())

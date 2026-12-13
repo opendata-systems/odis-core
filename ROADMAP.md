@@ -377,3 +377,7 @@ The comparison CLI exits with status 2 when any explicitly selected UFW action i
 ## 0.49.2 · Desktop UFW comparison review
 
 The local firewall-summary window explicitly selects a plain or gzip baseline and opens the same content-free action comparison. Protected export is bound to both displayed source digests and is refused if either log changes, with optional checksum output and no interface, address, port, protocol, packet field, message, path, background read or model call.
+
+## 0.50.0 · Offline adapter capability registry
+
+A single fixed registry describes text and vision support plus the loopback transport of every adapter. The offline CLI lists this public metadata without opening the notebook or probing services, dispatch validation uses the same registry, and the desktop enables PNG question review only when the selected adapter declares vision support; endpoints, database compatibility and approval digests remain unchanged.

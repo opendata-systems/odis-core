@@ -833,6 +833,16 @@ At least one `--max-allow-increase`, `--max-block-increase`, `--max-reject-incre
 
 In **UFW summary…**, choose **Compare to UFW baseline…** and explicitly select the approved plain or gzip baseline. A separate window displays only source hashes, metadata deltas and signed action deltas. **Export reviewed firewall comparison…** uses the protected no-overwrite flow, can add a checksum sidecar and binds the report to both displayed digests; changing either source blocks export. No interface, address, port, protocol, packet field, message, path, background read or model call is introduced.
 
+## 0.50.0 · Offline adapter capability registry
+
+Inspect the fixed adapter inventory without opening the notebook or contacting either model service:
+
+```sh
+python3 odis.py adapter-list
+```
+
+The JSON lists each adapter's text and vision capability and its fixed loopback transport, host, port and path. It contains no installed model names and performs no discovery request. Ollama remains text-and-vision on `127.0.0.1:11434`; `openai-local` remains text-only on `127.0.0.1:8080`. Dispatch checks and the desktop use the same registry, so **Review PNG question…** is disabled while a text-only adapter is selected and becomes available again when a vision-capable adapter is selected. Existing plans, approval digests, databases and endpoints are unchanged.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.49.2'
+VERSION = '0.50.0'
 
 
 def connect(home):
@@ -124,6 +124,8 @@ def main(argv=None):
     p.add_argument('--version', action='version', version=VERSION)
     p.add_argument('--home', type=Path, default=Path(os.getenv('ODIS_HOME', '~/.odis')).expanduser())
     sub = p.add_subparsers(dest='action', required=True)
+    sub.add_parser('adapter-list', allow_abbrev=False,
+                   help='List fixed local adapter capabilities without probing services')
     server = sub.add_parser('serve', help='Run the authenticated loopback API')
     server.add_argument('--port', type=int, default=8765)
     agent = sub.add_parser('agent-heartbeat', allow_abbrev=False,
@@ -482,6 +484,9 @@ def main(argv=None):
     ask.add_argument('--adapter', choices=adapters.NAMES, default='ollama')
     ask.add_argument('--allow-local', action='store_true')
     args = p.parse_args(argv)
+    if args.action == 'adapter-list':
+        print(json.dumps(adapters.describe(), indent=2))
+        return 0
     if args.action == 'agent-heartbeat':
         try:
             print(collector.heartbeat(args.credential, args.port))

@@ -1,11 +1,40 @@
+from contextlib import redirect_stdout
+import io
 import json
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
 from modules import adapters
+import odis
 
 
 class OpenAILocal(unittest.TestCase):
+    def test_capability_registry_and_offline_cli_inventory(self):
+        self.assertTrue(adapters.supports('ollama', 'text'))
+        self.assertTrue(adapters.supports('ollama', 'vision'))
+        self.assertTrue(adapters.supports('openai-local', 'text'))
+        self.assertFalse(adapters.supports('openai-local', 'vision'))
+        with self.assertRaises(ValueError):
+            adapters.supports('missing', 'text')
+        with self.assertRaises(ValueError):
+            adapters.supports('ollama', 'audio')
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / 'unused'
+            stream = io.StringIO()
+            with redirect_stdout(stream):
+                self.assertEqual(
+                    odis.main(['--home', str(home), 'adapter-list']), 0)
+            report = json.loads(stream.getvalue())
+            self.assertEqual([row['name'] for row in report], list(adapters.NAMES))
+            self.assertEqual(report[0]['host'], '127.0.0.1')
+            self.assertEqual(report[0]['port'], 11434)
+            self.assertTrue(report[0]['vision'])
+            self.assertEqual(report[1]['port'], 8080)
+            self.assertFalse(report[1]['vision'])
+            self.assertFalse(home.exists())
+
     @patch('modules.openai_local.http.client.HTTPConnection')
     def test_loopback_chat_request(self, connection):
         response = connection.return_value.getresponse.return_value

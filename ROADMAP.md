@@ -209,3 +209,7 @@ The CLI writes the name-free fleet heartbeat-state summary to a new mode-0600 JS
 ## 0.27.2 · Desktop fleet summary export
 
 The local asset dashboard exports the aggregate name-free summary only when its threshold matches the last explicit refresh. The manual action uses the protected CLI path, optionally creates a SHA-256 sidecar, ignores display filters and exposes no asset names, timestamps or credentials.
+
+## 0.28.0 · Read-only fleet summary API
+
+Authenticated loopback clients can read the same name-free fleet heartbeat-state summary with a strictly validated stale threshold. The endpoint returns only aggregate counts, remains read-only, uses the fixed 127.0.0.1 service and adds no schema changes, background work or model calls.

@@ -118,6 +118,43 @@ class LocalAPI(unittest.TestCase):
                 status, _, body = self.request('/v1/assets?' + query, self.token)
                 self.assertEqual((status, body), (400, {'error': 'invalid_query'}))
 
+    def test_asset_summary_is_authenticated_name_free_and_read_only(self):
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(odis.main(['--home', str(self.home), 'asset-add',
+                                        'sensitive-server-name']), 0)
+            self.assertEqual(odis.main(['--home', str(self.home), 'asset-add',
+                                        'never-seen-server']), 0)
+            self.assertEqual(odis.main(['--home', str(self.home), 'heartbeat', '1']), 0)
+        with closing(sqlite3.connect(self.home / 'memory.sqlite3')) as db, db:
+            db.execute("UPDATE heartbeats SET received_utc='2000-01-01 00:00:00'")
+            before = tuple(db.execute(
+                'SELECT COUNT(*) FROM assets UNION ALL SELECT COUNT(*) FROM heartbeats'))
+        path = '/v1/assets/summary?stale_after=60'
+        self.assertEqual(self.request(path)[0], 401)
+        status, _, body = self.request(path, self.token)
+        self.assertEqual(status, 200)
+        self.assertEqual(body, {
+            'stale_after': 60, 'asset_count': 2,
+            'online': 0, 'stale': 1, 'never': 1,
+        })
+        serialized = json.dumps(body)
+        self.assertNotIn('server', serialized)
+        self.assertNotIn('received_utc', serialized)
+        self.assertNotIn('token', serialized)
+        self.assertEqual(self.request('/v1/assets/summary', self.token, 'POST')[0], 405)
+        with closing(sqlite3.connect(self.home / 'memory.sqlite3')) as db:
+            after = tuple(db.execute(
+                'SELECT COUNT(*) FROM assets UNION ALL SELECT COUNT(*) FROM heartbeats'))
+        self.assertEqual(after, before)
+
+    def test_asset_summary_query_is_strict(self):
+        for query in ('stale_after=0', 'stale_after=86401', 'stale_after=x',
+                      'stale_after=', 'stale_after=1&stale_after=2', 'unknown=1'):
+            with self.subTest(query=query):
+                status, _, body = self.request(
+                    '/v1/assets/summary?' + query, self.token)
+                self.assertEqual((status, body), (400, {'error': 'invalid_query'}))
+
     def test_heartbeat_history_is_authenticated_and_paged(self):
         with redirect_stdout(io.StringIO()):
             self.assertEqual(odis.main(['--home', str(self.home), 'asset-add', 'server-1']), 0)

@@ -483,3 +483,14 @@ The JSON contains only the explicit threshold and aggregate asset, online, stale
 ## 0.27.2 · Desktop fleet summary export
 
 In the **Assets** window, refresh the table at the intended stale threshold, optionally enable **Write .sha256 sidecar**, then choose **Export summary…**. The action is refused after the threshold changes until another explicit refresh. It exports aggregate counts through the protected CLI path, never includes names or timestamps, and is independent of the current state filter. Use **Verify export…** in the main window to check its sidecar offline.
+
+## 0.28.0 · Read-only fleet summary API
+
+An authenticated loopback client can read the same aggregate fleet state without receiving asset names or heartbeat timestamps:
+
+```sh
+curl -H "Authorization: Bearer $ODIS_API_TOKEN" \
+  "http://127.0.0.1:8765/v1/assets/summary?stale_after=300"
+```
+
+The response contains only the explicit threshold and the asset, online, stale and never-seen counts. The endpoint strictly rejects unknown, repeated, blank or out-of-range query values and all writes. It uses the existing fixed loopback listener and does not change the database or call a model.

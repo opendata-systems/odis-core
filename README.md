@@ -762,6 +762,10 @@ python3 odis.py auth-log-compare-check ./baseline-auth.log ./current-auth.log \
 
 The default permits no increase in `failed` or `invalid_user` and does not limit the `accepted` increase. The command prints the content-free comparison and exits `2` when a configured increase is exceeded, `0` when all configured allowances pass, and `1` for invalid input or a runtime error. Allowances must be non-negative. Existing baseline matches alone do not trigger attention; this remains a lexical review signal rather than an incident verdict.
 
+## 0.46.2 · Desktop authentication comparison review
+
+In **Authentication summary…**, choose **Compare to authentication baseline…** and explicitly select the approved plain or gzip baseline. A separate window displays only source hashes, metadata deltas and signed outcome deltas. **Export reviewed authentication comparison…** uses the protected no-overwrite flow, can add a checksum sidecar and binds the report to both displayed digests; changing either source blocks export. No identity, address, unit, method, message, path, background read or model call is introduced.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

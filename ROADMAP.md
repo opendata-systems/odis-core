@@ -345,3 +345,7 @@ The offline CLI compares an approved baseline and current authentication log usi
 ## 0.46.1 · Machine-readable authentication regression check
 
 The comparison CLI exits with status 2 when failed or invalid-user increases exceed their explicit non-negative allowances, or when accepted outcomes exceed an optional separate allowance. Defaults allow neither failed nor invalid-user increases and do not limit accepted increases; known baseline events alone do not trigger attention, and status 1 remains reserved for invalid input or runtime failure.
+
+## 0.46.2 · Desktop authentication comparison review
+
+The local authentication-summary window explicitly selects a plain or gzip baseline and opens the same content-free outcome comparison. Protected export is bound to both displayed source digests and is refused if either log changes, with optional checksum output and no identity, address, unit, method, message, path, background read or model call.

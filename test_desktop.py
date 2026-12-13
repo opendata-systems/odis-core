@@ -308,6 +308,36 @@ class Window(unittest.TestCase):
                 auth.export_button.invoke()
             self.assertEqual(json.loads(auth_target.read_text('utf8')), auth_summary)
             self.assertTrue(Path(str(auth_target) + '.sha256').is_file())
+            auth_baseline = folder / 'baseline-auth.log'
+            auth_baseline.write_text(
+                'host sshd: Accepted publickey for baseline-user from 192.0.2.8\n'
+                'host sshd: Failed password for known-user from 192.0.2.9\n',
+                encoding='utf8')
+            with patch('desktop.filedialog.askopenfilename',
+                       return_value=str(auth_baseline)) as dialog:
+                auth_comparison = auth.compare()
+            self.assertIn('*.gz', dialog.call_args.kwargs['filetypes'][0][1])
+            root.update()
+            auth_comparison_details = auth_comparison.details.get('1.0', 'end')
+            auth_report = json.loads(auth_comparison_details)
+            self.assertTrue(auth_report['changed'])
+            self.assertEqual(auth_report['authentication_deltas']['accepted'], 0)
+            self.assertEqual(auth_report['authentication_deltas']['failed'], -1)
+            self.assertEqual(auth_report['authentication_deltas']['invalid_user'], 1)
+            self.assertEqual(auth_report['authentication_deltas']['unknown'], 4)
+            self.assertNotIn('baseline-user', auth_comparison_details)
+            self.assertNotIn('accepted-user', auth_comparison_details)
+            self.assertNotIn('192.0.2.', auth_comparison_details)
+            auth_comparison_target = folder / 'auth-comparison.json'
+            auth_comparison.checksum.set(True)
+            with patch('desktop.filedialog.asksaveasfilename',
+                       return_value=str(auth_comparison_target)):
+                auth_comparison.export_button.invoke()
+            self.assertEqual(
+                json.loads(auth_comparison_target.read_text('utf8')),
+                auth_report)
+            self.assertTrue(
+                Path(str(auth_comparison_target) + '.sha256').is_file())
             access_baseline = folder / 'baseline-access.log'
             access_baseline.write_text(
                 '192.0.2.3 - baseline-user [date] "GET /ok HTTP/1.1" 200 1\n'
@@ -392,6 +422,16 @@ class Window(unittest.TestCase):
                     'Authentication log file changed since review',
                     error.call_args.args[1])
             self.assertFalse(changed_auth.exists())
+            changed_auth_comparison = folder / 'changed-auth-comparison.json'
+            with patch('desktop.filedialog.asksaveasfilename',
+                       return_value=str(changed_auth_comparison)), \
+                    patch('desktop.messagebox.showerror') as error:
+                auth_comparison.export_button.invoke()
+                error.assert_called_once()
+                self.assertIn(
+                    'Current authentication log changed since review',
+                    error.call_args.args[1])
+            self.assertFalse(changed_auth_comparison.exists())
             changed_access_comparison = folder / 'changed-access-comparison.json'
             with patch('desktop.filedialog.asksaveasfilename',
                        return_value=str(changed_access_comparison)), \

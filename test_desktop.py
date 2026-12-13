@@ -25,18 +25,20 @@ class Window(unittest.TestCase):
                 'levels': {'critical': 0, 'error': 1, 'warning': 0,
                            'info': 0, 'debug': 0, 'unknown': 0},
             })
-            watch.export_session(baseline, 'polls', baseline_path)
+            watch.export_session(baseline, 'polls', baseline_path, checksum=True)
             current = watch.Session('severity', False, {'error': 0})
             current.add({
                 'event': 'started', 'lines': 2,
                 'levels': {'critical': 0, 'error': 2, 'warning': 0,
                            'info': 0, 'debug': 0, 'unknown': 0},
             })
-            watch.export_session(current, 'alert', current_path)
+            watch.export_session(current, 'alert', current_path, checksum=True)
             view = desktop.Review(root, folder / 'home')
-            with patch('desktop.filedialog.askopenfilename',
-                       side_effect=[str(baseline_path), str(current_path)]) as dialog:
+            with patch('desktop.messagebox.askyesnocancel', return_value=True) as consent, \
+                    patch('desktop.filedialog.askopenfilename',
+                          side_effect=[str(baseline_path), str(current_path)]) as dialog:
                 window = view.watch_session_compare()
+            consent.assert_called_once()
             self.assertEqual(dialog.call_count, 2)
             root.update()
             details = window.details.get('1.0', 'end')
@@ -46,6 +48,7 @@ class Window(unittest.TestCase):
             self.assertEqual(report['levels_deltas']['error'], 1)
             self.assertNotIn(str(baseline_path), details)
             self.assertNotIn(str(current_path), details)
+            self.assertTrue(window.verified_inputs)
             self.assertIn('content-free watch-session comparison',
                           view.output.get('1.0', 'end'))
             target = folder / 'session-comparison.json'

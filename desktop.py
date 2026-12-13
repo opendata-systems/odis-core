@@ -1215,7 +1215,8 @@ class WatchWindow(tk.Toplevel):
 class WatchSessionComparisonWindow(tk.Toplevel):
     """Read-only review of a strict content-free watch-session comparison."""
 
-    def __init__(self, parent, command, baseline, current, comparison):
+    def __init__(self, parent, command, baseline, current, comparison,
+                 verified_inputs=False):
         super().__init__(parent)
         self.title('ODIS · Watch-session comparison')
         self.minsize(720, 420)
@@ -1225,6 +1226,7 @@ class WatchSessionComparisonWindow(tk.Toplevel):
         self.baseline = baseline
         self.current = current
         self.comparison = comparison
+        self.verified_inputs = verified_inputs
         self.details = ScrolledText(
             self, wrap='word', padx=12, pady=12,
             relief='flat', bg='#152237', fg='#e3efff')
@@ -1241,9 +1243,13 @@ class WatchSessionComparisonWindow(tk.Toplevel):
         self.export_button = ttk.Button(
             actions, text='Export reviewed comparison…', command=self.export)
         self.export_button.pack(side='right')
-        ttk.Label(
-            self, text='Local review only · Original logs and notebook remain unopened',
-            padding=(10, 0, 10, 10)).grid(row=2, column=0, sticky='w')
+        verification = ('Input checksums verified' if verified_inputs
+                        else 'Input checksums not required')
+        self.verification = ttk.Label(
+            self, text=verification +
+            ' · Original logs and notebook remain unopened',
+            padding=(10, 0, 10, 10))
+        self.verification.grid(row=2, column=0, sticky='w')
 
     def export(self):
         path = filedialog.asksaveasfilename(
@@ -1252,6 +1258,8 @@ class WatchSessionComparisonWindow(tk.Toplevel):
         if not path:
             return
         extra = ['--checksum'] if self.checksum.get() else []
+        if self.verified_inputs:
+            extra.append('--require-checksums')
         result = self.command(
             'watch-session-compare-export', self.baseline, self.current,
             '--output', path,
@@ -1365,6 +1373,12 @@ class Review:
         return WatchWindow(self.output.winfo_toplevel())
 
     def watch_session_compare(self):
+        verified = messagebox.askyesnocancel(
+            'Verify input checksums?',
+            'Require a valid .sha256 sidecar for both watch-session exports?',
+            parent=self.output.winfo_toplevel(), default='yes')
+        if verified is None:
+            return None
         baseline = filedialog.askopenfilename(
             parent=self.output.winfo_toplevel(),
             title='Choose baseline watch-session export',
@@ -1377,13 +1391,14 @@ class Review:
             filetypes=[('JSON', '*.json')])
         if not current:
             return None
-        result = self.command('watch-session-compare', baseline, current)
+        extra = ['--require-checksums'] if verified else []
+        result = self.command('watch-session-compare', baseline, current, *extra)
         if result is None:
             return None
         self.show('Opened content-free watch-session comparison in a separate window.')
         return WatchSessionComparisonWindow(
             self.output.winfo_toplevel(), self.command, baseline, current,
-            json.loads(result))
+            json.loads(result), verified)
 
     def log_summary(self):
         path = filedialog.askopenfilename(parent=self.output.winfo_toplevel(),

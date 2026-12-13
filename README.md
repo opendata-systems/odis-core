@@ -1015,3 +1015,7 @@ New session reports contain `"format": "odis-watch-session-v1"`; comparison repo
 ## 0.58.1 · Require verified watch-session inputs
 
 Add `--require-checksums` to `watch-session-compare`, `watch-session-compare-check` or `watch-session-compare-export` to require valid `FILE.json.sha256` sidecars for both selected session exports. Missing, linked, malformed, changing or mismatched sidecars fail before deltas are returned or output is published. Verification remains bounded and local and prints neither selected paths nor session content.
+
+## 0.58.2 · Choose input verification in the desktop
+
+Before **Compare sessions…** opens file selectors, the desktop asks whether both `.sha256` sidecars must be verified. The comparison window shows either **Input checksums verified** or **Input checksums not required**. A verified review repeats the same checks during export, in addition to binding the displayed file hashes, so later changes to either session or sidecar are refused.

@@ -469,3 +469,7 @@ New session and comparison exports carry distinct fixed v1 format identifiers so
 ## 0.58.1 · Verified watch-session inputs
 
 All three comparison commands can explicitly require valid `.sha256` sidecars for both selected session exports. Verification uses the same stable bounded read, rejects missing, linked, malformed, changing or mismatched sidecars before returning deltas or publishing output, and never emits a path or session content.
+
+## 0.58.2 · Desktop input verification choice
+
+Before selecting session files, the desktop explicitly asks whether both checksum sidecars are required. The read-only comparison window states the chosen verification status, and a verified review repeats sidecar verification during bound export so changed session or checksum files cannot be silently published.

@@ -1,5 +1,6 @@
 """Bounded offline summaries for untrusted line-oriented log files."""
 import hashlib
+import gzip
 import json
 import os
 from pathlib import Path
@@ -116,6 +117,7 @@ def _scan(path, max_bytes, consume):
         raise ValueError('Cannot read log file') from None
     digest = hashlib.sha256()
     total = 0
+    decoded_total = 0
     lines = 0
     nonempty = 0
     pending = b''
@@ -129,6 +131,19 @@ def _scan(path, max_bytes, consume):
             nonempty += 1
             consume(line)
 
+    def decode(chunk, compressed):
+        nonlocal decoded_total, pending
+        decoded_total += len(chunk)
+        if compressed and decoded_total > max_bytes:
+            raise ValueError('Decompressed log exceeds the configured byte limit')
+        parts = (pending + chunk).split(b'\n')
+        pending = parts.pop()
+        for line in parts:
+            record(line)
+        if len(pending) > MAX_LINE_BYTES:
+            raise ValueError(
+                f'Log line exceeds the {MAX_LINE_BYTES}-byte limit')
+
     try:
         metadata = os.fstat(descriptor)
         if not stat.S_ISREG(metadata.st_mode):
@@ -138,18 +153,28 @@ def _scan(path, max_bytes, consume):
         fingerprint = _fingerprint(metadata)
         with os.fdopen(descriptor, 'rb') as stream:
             descriptor = -1
-            for chunk in iter(lambda: stream.read(CHUNK_BYTES), b''):
-                total += len(chunk)
-                if total > max_bytes:
-                    raise ValueError('Log file exceeds the configured byte limit')
-                digest.update(chunk)
-                parts = (pending + chunk).split(b'\n')
-                pending = parts.pop()
-                for line in parts:
-                    record(line)
-                if len(pending) > MAX_LINE_BYTES:
-                    raise ValueError(
-                        f'Log line exceeds the {MAX_LINE_BYTES}-byte limit')
+            compressed = stream.read(2) == b'\x1f\x8b'
+            stream.seek(0)
+            if compressed:
+                for chunk in iter(lambda: stream.read(CHUNK_BYTES), b''):
+                    total += len(chunk)
+                    digest.update(chunk)
+                if _fingerprint(os.fstat(stream.fileno())) != fingerprint:
+                    raise ValueError('Log file changed during read')
+                stream.seek(0)
+                try:
+                    with gzip.GzipFile(fileobj=stream, mode='rb') as decoded:
+                        for chunk in iter(lambda: decoded.read(CHUNK_BYTES), b''):
+                            decode(chunk, True)
+                except (EOFError, OSError):
+                    raise ValueError('Cannot decompress log file') from None
+            else:
+                for chunk in iter(lambda: stream.read(CHUNK_BYTES), b''):
+                    total += len(chunk)
+                    if total > max_bytes:
+                        raise ValueError('Log file exceeds the configured byte limit')
+                    digest.update(chunk)
+                    decode(chunk, False)
             if pending:
                 record(pending)
             if _fingerprint(os.fstat(stream.fileno())) != fingerprint:
@@ -159,12 +184,15 @@ def _scan(path, max_bytes, consume):
     finally:
         if descriptor >= 0:
             os.close(descriptor)
-    return {
+    result = {
         'bytes': total,
         'lines': lines,
         'nonempty_lines': nonempty,
         'sha256': digest.hexdigest(),
     }
+    if compressed:
+        result.update({'compressed': True, 'decoded_bytes': decoded_total})
+    return result
 
 
 def summarize(path, max_bytes=MAX_BYTES):

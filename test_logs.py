@@ -1,4 +1,5 @@
 from contextlib import redirect_stderr, redirect_stdout
+import gzip
 import hashlib
 import io
 import json
@@ -77,6 +78,42 @@ class LogSummary(unittest.TestCase):
             output = self.cli(folder / 'unused', 'log-summary', oversized, code=1)
             self.assertIn('line exceeds', output)
             self.assertNotIn(str(oversized), output)
+
+    def test_gzip_logs_are_bounded_and_keep_source_digest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            path = folder / 'rotated-private.log.gz'
+            content = (
+                b'INFO startup for private-user\n'
+                b'ERROR rejected private-token\n'
+                b'host - - [date] "GET /private HTTP/1.1" 503 0\n'
+                + b'x' * 1024 + b'\n')
+            compressed = gzip.compress(content, mtime=0)
+            path.write_bytes(compressed)
+            output = self.cli(folder / 'unused', 'log-summary', path)
+            result = json.loads(output)
+            self.assertEqual(result['bytes'], len(compressed))
+            self.assertEqual(result['decoded_bytes'], len(content))
+            self.assertTrue(result['compressed'])
+            self.assertEqual(result['sha256'], hashlib.sha256(compressed).hexdigest())
+            self.assertEqual(result['levels']['info'], 1)
+            self.assertEqual(result['levels']['error'], 1)
+            self.assertNotIn('private-user', output)
+            access = json.loads(self.cli(
+                folder / 'unused', 'access-log-summary', path))
+            self.assertEqual(access['statuses']['5xx'], 1)
+            self.assertEqual(access['statuses']['unknown'], 3)
+            limited = self.cli(
+                folder / 'unused', 'log-summary', path,
+                '--max-bytes', len(compressed), code=1)
+            self.assertEqual(
+                limited, 'Decompressed log exceeds the configured byte limit\n')
+            malformed = folder / 'malformed.log'
+            malformed.write_bytes(b'\x1f\x8bnot-a-valid-gzip')
+            output = self.cli(
+                folder / 'unused', 'log-summary', malformed, code=1)
+            self.assertEqual(output, 'Cannot decompress log file\n')
+            self.assertNotIn(str(malformed), output)
 
     def test_json_lines_prefer_explicit_string_severity(self):
         with tempfile.TemporaryDirectory() as tmp:

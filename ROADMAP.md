@@ -309,3 +309,7 @@ The comparison CLI exits with status 2 when the `5xx` increase exceeds an explic
 ## 0.41.2 · Desktop HTTP access comparison review
 
 The local HTTP access-summary window explicitly selects a baseline and opens the same content-free response-class comparison. Protected export is bound to both displayed source digests and is refused if either access log changes, with optional checksum output and no address, identity, request, URL, path, background read or model call.
+
+## 0.42.0 · Bounded gzip log inspection
+
+All offline severity and HTTP access summary, check, comparison and export paths automatically recognize a gzip stream by its header. The existing limit applies independently to both compressed source and decoded bytes, line and stable-snapshot protections remain active, SHA-256 binds the exact compressed source, and fixed-size reads expose only a compression flag and decoded byte count without paths or content.

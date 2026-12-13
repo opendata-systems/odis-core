@@ -671,6 +671,17 @@ The default permits no increase in `5xx` and does not limit the `4xx` increase. 
 
 In **HTTP status summary…**, choose **Compare to access baseline…** and explicitly select the approved baseline. A separate window displays only source hashes, metadata deltas and signed response-class deltas. **Export reviewed access comparison…** uses the protected no-overwrite flow, can add a checksum sidecar and binds the report to both displayed digests; changing either source blocks export. No address, identity, request, URL, path, background read or model call is introduced.
 
+## 0.42.0 · Bounded gzip log inspection
+
+Use every existing offline log command directly with a rotated gzip file; no new flag is required:
+
+```sh
+python3 odis.py log-summary ./server.log.1.gz
+python3 odis.py access-log-check ./access.log.1.gz --max-5xx 2
+```
+
+ODIS recognizes gzip from its header rather than its filename. Both compressed source bytes and decoded bytes must fit the existing `--max-bytes` limit, decoded lines retain the 1 MiB limit, and processing remains chunked. `bytes` and SHA-256 describe the exact compressed source; gzip reports also add `compressed: true` and `decoded_bytes`. Malformed or incomplete streams are rejected without paths or partial results. All comparison, threshold, protected export and desktop review paths inherit the same behavior without background work or model calls.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

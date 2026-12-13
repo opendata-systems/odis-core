@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor)
 from modules.adapters import generate
 
-VERSION = '0.29.0'
+VERSION = '0.30.0'
 
 
 def connect(home):
@@ -48,6 +48,8 @@ def run(db, args):
         return monitor.asset_summary(db, args.stale_after)
     if args.action == 'asset-check':
         return monitor.asset_summary(db, args.stale_after)
+    if args.action == 'asset-attention':
+        return monitor.asset_attention(db, args.stale_after)
     if args.action == 'asset-export':
         return monitor.export_file(db, args.output, args.stale_after, args.checksum)
     if args.action == 'asset-summary-export':
@@ -160,6 +162,11 @@ def main(argv=None):
         'asset-check', allow_abbrev=False,
         help='Exit 2 when any asset is stale or has never reported')
     asset_check.add_argument('--stale-after', type=int, default=300, metavar='SECONDS')
+    asset_attention = sub.add_parser(
+        'asset-attention', allow_abbrev=False,
+        help='List only IDs and states requiring operator attention')
+    asset_attention.add_argument('--stale-after', type=int, default=300,
+                                 metavar='SECONDS')
     asset_export = sub.add_parser('asset-export', allow_abbrev=False,
                                   help='Write a new secret-free asset-state JSON file')
     asset_export.add_argument('--output', type=Path, required=True)

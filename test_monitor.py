@@ -94,6 +94,35 @@ class Monitor(unittest.TestCase):
         self.assertEqual(audit, ('asset-check', 'attention'))
         self.cli('asset-check', '--stale-after', 0, code=1)
 
+    def test_asset_attention_is_minimal_and_name_free(self):
+        for name in ('sensitive-online-name', 'sensitive-stale-name',
+                     'sensitive-never-name'):
+            self.cli('asset-add', name)
+        self.cli('heartbeat', 1)
+        self.cli('heartbeat', 2)
+        with closing(sqlite3.connect(self.home / 'memory.sqlite3')) as db, db:
+            db.execute("UPDATE heartbeats SET received_utc='2000-01-01 00:00:00' "
+                       "WHERE asset_id=2")
+            before = tuple(db.execute(
+                'SELECT COUNT(*) FROM assets UNION ALL SELECT COUNT(*) FROM heartbeats'))
+        result = json.loads(self.cli('asset-attention', '--stale-after', 60))
+        self.assertEqual(result, {
+            'stale_after': 60,
+            'attention': [{'id': 2, 'state': 'stale'},
+                          {'id': 3, 'state': 'never'}],
+        })
+        serialized = json.dumps(result)
+        self.assertNotIn('sensitive-', serialized)
+        self.assertNotIn('received', serialized)
+        self.assertNotIn('token', serialized)
+        self.assertNotIn('key', serialized)
+        with closing(sqlite3.connect(self.home / 'memory.sqlite3')) as db:
+            after = tuple(db.execute(
+                'SELECT COUNT(*) FROM assets UNION ALL SELECT COUNT(*) FROM heartbeats'))
+        self.assertEqual(after, before)
+        self.cli('asset-attention', '--stale-after', 0, code=1)
+        self.cli('asset-attention', '--stale-after', 86401, code=1)
+
     def test_heartbeat_history_is_stable_and_metadata_only(self):
         self.cli('asset-add', 'server-1')
         self.cli('asset-add', 'server-2')

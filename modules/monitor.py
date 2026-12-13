@@ -268,6 +268,32 @@ def asset_summary(db, stale_after=300):
     return json.dumps({'stale_after': stale_after, **result}, ensure_ascii=False, indent=2)
 
 
+def asset_attention(db, stale_after=300):
+    """Return only IDs and states for assets that require operator review."""
+    if not 1 <= stale_after <= 86400:
+        raise ValueError('Use a stale threshold of 1–86400 seconds')
+    rows = db.execute('''
+        WITH latest AS (
+            SELECT asset_id, MAX(received_utc) AS last_seen_utc
+            FROM heartbeats GROUP BY asset_id
+        ), classified AS (
+            SELECT assets.id,
+                   CASE
+                       WHEN latest.last_seen_utc IS NULL THEN 'never'
+                       WHEN strftime('%s','now') - strftime('%s',latest.last_seen_utc) > ?
+                           THEN 'stale'
+                       ELSE 'online'
+                   END AS state
+            FROM assets LEFT JOIN latest ON latest.asset_id=assets.id
+        )
+        SELECT id,state FROM classified
+        WHERE state IN ('stale','never') ORDER BY id
+    ''', (stale_after,))
+    attention = [dict(zip(('id', 'state'), row)) for row in rows]
+    return json.dumps({'stale_after': stale_after, 'attention': attention},
+                      ensure_ascii=False, indent=2)
+
+
 def _file_digest(path):
     digest = hashlib.sha256()
     with path.open('rb') as stream:

@@ -504,3 +504,13 @@ python3 odis.py asset-check --stale-after 300
 ```
 
 The command prints the same name-free JSON summary and exits `0` when every registered asset is online, `2` when at least one asset is stale or has never reported, and `1` for invalid input or a runtime error. An empty registry is successful. ODIS records only `ok` or `attention` in its audit trail; the check does not create a schedule, poll in the background, access the network, change asset or heartbeat rows, or call a model.
+
+## 0.30.0 · Minimal fleet attention queue
+
+After an `asset-check` attention result, identify the affected local IDs without reading the named registry:
+
+```sh
+python3 odis.py asset-attention --stale-after 300
+```
+
+The JSON contains the explicit threshold and an ID-sorted `attention` array with only `id` and `state` (`stale` or `never`). Online assets, names, heartbeat timestamps, credentials and receipt hashes are excluded. The command is read-only, performs no network request or background polling, and provides triage context rather than proof of an outage or intrusion.

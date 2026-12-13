@@ -217,3 +217,7 @@ Authenticated loopback clients can read the same name-free fleet heartbeat-state
 ## 0.29.0 · Machine-readable fleet check
 
 The local CLI emits the same name-free fleet summary and exits with status 2 when any asset is stale or has never reported, 0 when all registered assets are online, and 1 for invalid input or runtime failure. This supports explicit supervisor and CI checks without creating a scheduler, background process, network request, schema change or model call.
+
+## 0.30.0 · Minimal fleet attention queue
+
+The local CLI lists only the IDs and derived states of stale and never-seen assets at an explicit threshold. Online assets, names, heartbeat timestamps and credentials are excluded, enabling least-disclosure operator triage without a model, network request, background polling or database change.

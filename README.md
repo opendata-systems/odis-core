@@ -793,6 +793,18 @@ The export uses mode `0600` on POSIX, atomic no-overwrite publication and sideca
 
 After choosing **Log summary…**, select **UFW summary…** to inspect the same plain or gzip source in a separate content-free window. Only source metadata and the five aggregate UFW action counts are displayed. **Export reviewed firewall summary…** uses the protected no-overwrite path, can add a checksum sidecar and binds the report to the displayed source digest; changing the file blocks export. No interface, address, port, protocol, packet field, message or path is displayed, and no background read or model call occurs.
 
+## 0.48.0 · Machine-readable UFW action check
+
+Apply one or more explicit UFW action limits in a local supervisor or CI check:
+
+```sh
+python3 odis.py firewall-log-check ./ufw.log --max-block 100
+python3 odis.py firewall-log-check ./ufw.log \
+  --max-block 100 --max-reject 10 --max-unknown 0
+```
+
+At least one of `--max-allow`, `--max-block`, `--max-reject`, `--max-audit` or `--max-unknown` is required; ODIS deliberately supplies no universal firewall threshold. The command prints the same content-free summary and exits `2` when a configured count is exceeded, `0` when all configured limits pass, and `1` for missing or negative limits, invalid input or a runtime error. A threshold breach remains an operational signal requiring review, not proof of malicious traffic or firewall failure.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

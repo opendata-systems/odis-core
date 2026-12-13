@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.47.2'
+VERSION = '0.48.0'
 
 
 def connect(home):
@@ -148,6 +148,15 @@ def main(argv=None):
     firewall_log_summary.add_argument('path', type=Path)
     firewall_log_summary.add_argument(
         '--max-bytes', type=int, default=logs.MAX_BYTES, metavar='BYTES')
+    firewall_log_check = sub.add_parser(
+        'firewall-log-check', allow_abbrev=False,
+        help='Exit 2 when UFW action counts exceed explicit limits')
+    firewall_log_check.add_argument('path', type=Path)
+    firewall_log_check.add_argument(
+        '--max-bytes', type=int, default=logs.MAX_BYTES, metavar='BYTES')
+    for action in ('allow', 'block', 'reject', 'audit', 'unknown'):
+        firewall_log_check.add_argument(
+            f'--max-{action}', type=int, metavar='COUNT')
     firewall_log_export = sub.add_parser(
         'firewall-log-summary-export', allow_abbrev=False,
         help='Write a protected content-free UFW summary JSON')
@@ -470,6 +479,27 @@ def main(argv=None):
         try:
             print(logs.firewall_summary(args.path, args.max_bytes))
             return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'firewall-log-check':
+        try:
+            limits = {
+                name: getattr(args, f'max_{name}')
+                for name in ('allow', 'block', 'reject', 'audit', 'unknown')
+            }
+            if all(value is None for value in limits.values()):
+                raise ValueError('Choose at least one UFW action limit')
+            if any(value is not None and value < 0
+                   for value in limits.values()):
+                raise ValueError('UFW action limits must be non-negative')
+            output = logs.firewall_summary(args.path, args.max_bytes)
+            print(output)
+            counts = json.loads(output)['firewall']
+            attention = any(
+                limit is not None and counts[name] > limit
+                for name, limit in limits.items())
+            return 2 if attention else 0
         except ValueError as exc:
             print(exc, file=sys.stderr)
             return 1

@@ -361,3 +361,7 @@ The CLI writes content-free UFW action counts to a new mode-0600 JSON file with 
 ## 0.47.2 · Desktop firewall summary review
 
 The local log-summary window explicitly opens a separate UFW action view for the same reviewed plain or gzip source. Protected export is bound to its displayed source digest and is refused if the log changes, with optional checksum output and no interface, address, port, protocol, packet field, message, path, background read or model call.
+
+## 0.48.0 · Machine-readable UFW action check
+
+The offline CLI emits the same content-free firewall summary and exits with status 2 when any explicitly selected UFW action count exceeds its non-negative limit. At least one allow, block, reject, audit or unknown limit is required because firewall traffic has no safe universal threshold; status 0 means all configured limits pass and 1 means missing or invalid limits, invalid input or runtime failure.

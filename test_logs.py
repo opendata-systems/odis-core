@@ -273,6 +273,32 @@ class LogSummary(unittest.TestCase):
             self.assertFalse(invalid.exists())
             self.assertFalse(home.exists())
 
+    def test_firewall_log_check_requires_explicit_action_limits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            home = folder / 'unused'
+            path = folder / 'private-firewall.log'
+            path.write_bytes(
+                b'kernel: [UFW BLOCK] SRC=192.0.2.1 DPT=22\n'
+                b'kernel: [UFW ALLOW] SRC=192.0.2.2 DPT=443\n')
+            output = self.cli(home, 'firewall-log-check', path, code=1)
+            self.assertEqual(output, 'Choose at least one UFW action limit\n')
+            output = self.cli(
+                home, 'firewall-log-check', path, '--max-block', 0, code=2)
+            self.assertNotIn('192.0.2.', output)
+            self.assertNotIn('DPT', output)
+            allowed = json.loads(self.cli(
+                home, 'firewall-log-check', path,
+                '--max-block', 1, '--max-allow', 1))
+            self.assertEqual(allowed['firewall']['block'], 1)
+            self.assertEqual(allowed['firewall']['allow'], 1)
+            output = self.cli(
+                home, 'firewall-log-check', path,
+                '--max-reject', -1, code=1)
+            self.assertEqual(output, 'UFW action limits must be non-negative\n')
+            self.assertNotIn(str(path), output)
+            self.assertFalse(home.exists())
+
     def test_auth_summary_export_is_protected_and_digest_bound(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

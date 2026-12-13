@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.44.0'
+VERSION = '0.44.1'
 
 
 def connect(home):
@@ -142,6 +142,15 @@ def main(argv=None):
     auth_log_summary.add_argument('path', type=Path)
     auth_log_summary.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
                                   metavar='BYTES')
+    auth_log_export = sub.add_parser(
+        'auth-log-summary-export', allow_abbrev=False,
+        help='Write a protected content-free authentication summary JSON')
+    auth_log_export.add_argument('path', type=Path)
+    auth_log_export.add_argument('--output', type=Path, required=True)
+    auth_log_export.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
+                                 metavar='BYTES')
+    auth_log_export.add_argument('--checksum', action='store_true')
+    auth_log_export.add_argument('--expect-sha256')
     access_log_summary = sub.add_parser(
         'access-log-summary', allow_abbrev=False,
         help='Count HTTP response classes without printing access-log content')
@@ -396,6 +405,15 @@ def main(argv=None):
     if args.action == 'auth-log-summary':
         try:
             print(logs.auth_summary(args.path, args.max_bytes))
+            return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'auth-log-summary-export':
+        try:
+            print(logs.export_auth_summary(
+                args.path, args.output, args.max_bytes, args.checksum,
+                args.expect_sha256))
             return 0
         except ValueError as exc:
             print(exc, file=sys.stderr)

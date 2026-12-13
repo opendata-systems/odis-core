@@ -192,6 +192,57 @@ class LogSummary(unittest.TestCase):
             self.assertIn('exceeds', limited)
             self.assertNotIn(str(path), limited)
 
+    def test_auth_summary_export_is_protected_and_digest_bound(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            home = folder / 'unused'
+            source = folder / 'private-auth.log'
+            source.write_bytes(
+                b'host sshd: Accepted publickey for private-user from 192.0.2.1\n'
+                b'host sshd: Failed password for invalid user secret from 192.0.2.2\n')
+            digest = hashlib.sha256(source.read_bytes()).hexdigest()
+            target = folder / 'auth-summary.json'
+            output = self.cli(
+                home, 'auth-log-summary-export', source,
+                '--output', target, '--expect-sha256', digest, '--checksum')
+            self.assertEqual(
+                output,
+                'Exported authentication log summary with SHA-256\n')
+            report = json.loads(target.read_text(encoding='utf-8'))
+            self.assertEqual(report['authentication']['accepted'], 1)
+            self.assertEqual(report['authentication']['invalid_user'], 1)
+            serialized = target.read_text(encoding='utf-8')
+            self.assertNotIn('private-user', serialized)
+            self.assertNotIn('192.0.2.', serialized)
+            self.assertNotIn(str(source), serialized)
+            self.assertEqual(
+                self.cli(home, 'verify-export', target),
+                'Export checksum verified\n')
+            if os.name == 'posix':
+                self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+                self.assertEqual(
+                    Path(str(target) + '.sha256').stat().st_mode & 0o777,
+                    0o600)
+            before = target.read_bytes()
+            self.cli(home, 'auth-log-summary-export', source,
+                     '--output', target, code=1)
+            self.assertEqual(target.read_bytes(), before)
+            source.write_bytes(b'host sshd: Failed password for changed\n')
+            changed = folder / 'changed.json'
+            output = self.cli(
+                home, 'auth-log-summary-export', source,
+                '--output', changed, '--expect-sha256', digest, code=1)
+            self.assertEqual(
+                output, 'Authentication log file changed since review\n')
+            self.assertFalse(changed.exists())
+            invalid = folder / 'invalid.json'
+            output = self.cli(
+                home, 'auth-log-summary-export', source,
+                '--output', invalid, '--expect-sha256', 'ABC', code=1)
+            self.assertIn('lowercase hex', output)
+            self.assertFalse(invalid.exists())
+            self.assertFalse(home.exists())
+
     def test_rfc_syslog_priority_precedes_message_words(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

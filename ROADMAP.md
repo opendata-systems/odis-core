@@ -325,3 +325,7 @@ Valid JSON object lines from `journalctl -o json` accept `PRIORITY` as an intege
 ## 0.44.0 · Content-free authentication log summary
 
 The offline CLI classifies common sshd and PAM text or journald JSON `MESSAGE` lines into mutually exclusive accepted, failed, invalid-user and unknown counts. It inherits stable bounded plain or gzip reading and returns only aggregate counts plus source metadata, never identities, addresses, units, methods or messages; lexical matches remain operator context rather than attack conclusions.
+
+## 0.44.1 · Verifiable authentication summary export
+
+The CLI writes the content-free authentication counts to a new mode-0600 JSON file with optional SHA-256 sidecar verification. Atomic no-overwrite publication can bind to the reviewed source digest, rolls back on sidecar conflicts and retains no identity, address, unit, method, message, path or notebook record.

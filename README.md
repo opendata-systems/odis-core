@@ -708,6 +708,18 @@ python3 odis.py auth-log-summary ./journal-auth.jsonl.gz
 
 The JSON contains only source metadata and mutually exclusive `accepted`, `failed`, `invalid_user` and `unknown` counts. Common OpenSSH accepted/failed methods, invalid-user messages, PAM `authentication failure` and sudo incorrect-password-attempt text are recognized; journald JSON reads only its string `MESSAGE` for classification. Stable snapshot, gzip, source-size, decoded-size and line protections are inherited. Usernames, addresses, units, methods and messages are never returned or stored. These lexical counts can miss or misclassify vendor-specific records and are review context, not proof of an attack or successful access.
 
+## 0.44.1 · Verifiable authentication summary export
+
+Write the aggregate authentication counts to a new protected report:
+
+```sh
+python3 odis.py auth-log-summary-export ./auth.log \
+  --output ./auth-summary.json --checksum
+python3 odis.py verify-export ./auth-summary.json
+```
+
+The export uses mode `0600` on POSIX, atomic no-overwrite publication and sidecar rollback. `--expect-sha256` binds it to a previously reviewed source digest and rejects a changed plain or gzip log. The file contains no username, address, unit, authentication method, message or source path; offline checksum verification detects later report changes but does not authenticate its author.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

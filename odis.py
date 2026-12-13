@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.44.2'
+VERSION = '0.45.0'
 
 
 def connect(home):
@@ -142,6 +142,17 @@ def main(argv=None):
     auth_log_summary.add_argument('path', type=Path)
     auth_log_summary.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
                                   metavar='BYTES')
+    auth_log_check = sub.add_parser(
+        'auth-log-check', allow_abbrev=False,
+        help='Exit 2 when authentication outcome counts exceed explicit limits')
+    auth_log_check.add_argument('path', type=Path)
+    auth_log_check.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
+                                metavar='BYTES')
+    auth_log_check.add_argument('--max-failed', type=int, default=0,
+                                metavar='COUNT')
+    auth_log_check.add_argument('--max-invalid-user', type=int, default=0,
+                                metavar='COUNT')
+    auth_log_check.add_argument('--max-accepted', type=int, metavar='COUNT')
     auth_log_export = sub.add_parser(
         'auth-log-summary-export', allow_abbrev=False,
         help='Write a protected content-free authentication summary JSON')
@@ -406,6 +417,27 @@ def main(argv=None):
         try:
             print(logs.auth_summary(args.path, args.max_bytes))
             return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'auth-log-check':
+        try:
+            limits = {
+                'failed': args.max_failed,
+                'invalid_user': args.max_invalid_user,
+                'accepted': args.max_accepted,
+            }
+            if any(value is not None and value < 0
+                   for value in limits.values()):
+                raise ValueError(
+                    'Authentication outcome limits must be non-negative')
+            output = logs.auth_summary(args.path, args.max_bytes)
+            print(output)
+            counts = json.loads(output)['authentication']
+            attention = any(
+                limit is not None and counts[name] > limit
+                for name, limit in limits.items())
+            return 2 if attention else 0
         except ValueError as exc:
             print(exc, file=sys.stderr)
             return 1

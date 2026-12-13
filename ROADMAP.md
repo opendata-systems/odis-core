@@ -333,3 +333,7 @@ The CLI writes the content-free authentication counts to a new mode-0600 JSON fi
 ## 0.44.2 · Desktop authentication summary review
 
 The local log-summary window explicitly opens a separate authentication outcome view for the same reviewed plain or gzip source. Protected export is bound to its displayed source digest and is refused if the log changes, with optional checksum output and no identity, address, unit, method, message, path, background read or model call.
+
+## 0.45.0 · Machine-readable authentication check
+
+The offline CLI emits the same content-free authentication summary and exits with status 2 when failed or invalid-user counts exceed their explicit non-negative limits, or when accepted outcomes exceed an optional separate limit. Defaults allow neither failed nor invalid-user matches and do not limit accepted outcomes; status 0 means all configured limits pass and 1 means invalid input or runtime failure, without an incident verdict, scheduler or notebook.

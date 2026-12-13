@@ -724,6 +724,18 @@ The export uses mode `0600` on POSIX, atomic no-overwrite publication and sideca
 
 After choosing **Log summary…**, select **Authentication summary…** to inspect the same plain or gzip source in a separate content-free window. Only source metadata and the four aggregate outcome counts are displayed. **Export reviewed authentication summary…** uses the protected no-overwrite path, can add a checksum sidecar and binds the report to the displayed source digest; changing the file blocks export. No username, address, unit, method, message or path is displayed, and no background read or model call occurs.
 
+## 0.45.0 · Machine-readable authentication check
+
+Apply explicit outcome limits in a local supervisor or CI check:
+
+```sh
+python3 odis.py auth-log-check ./auth.log
+python3 odis.py auth-log-check ./auth.log \
+  --max-failed 10 --max-invalid-user 5 --max-accepted 20
+```
+
+The default allows no `failed` or `invalid_user` matches and does not limit `accepted`. The command prints the same content-free summary and exits `2` when a configured count is exceeded, `0` when all configured limits pass, and `1` for invalid input or a runtime error. Limits must be non-negative. Unknown lines never trigger attention. A threshold breach is a lexical operational signal requiring review of the authorized source, not proof of an attack, account compromise or successful access.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

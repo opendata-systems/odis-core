@@ -243,6 +243,39 @@ class LogSummary(unittest.TestCase):
             self.assertFalse(invalid.exists())
             self.assertFalse(home.exists())
 
+    def test_auth_log_check_uses_explicit_outcome_limits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            home = folder / 'unused'
+            path = folder / 'private-auth.log'
+            path.write_bytes(
+                b'host sshd: Accepted publickey for private-user from 192.0.2.1\n')
+            result = json.loads(self.cli(home, 'auth-log-check', path))
+            self.assertEqual(result['authentication']['accepted'], 1)
+            output = self.cli(
+                home, 'auth-log-check', path, '--max-accepted', 0, code=2)
+            self.assertNotIn('private-user', output)
+            self.assertNotIn('192.0.2.1', output)
+            path.write_bytes(
+                b'host sshd: Failed password for private-user from 192.0.2.2\n')
+            self.cli(home, 'auth-log-check', path, code=2)
+            allowed = json.loads(self.cli(
+                home, 'auth-log-check', path, '--max-failed', 1))
+            self.assertEqual(allowed['authentication']['failed'], 1)
+            path.write_bytes(
+                b'host sshd: Failed password for invalid user hidden from 192.0.2.3\n')
+            self.cli(home, 'auth-log-check', path, code=2)
+            allowed = json.loads(self.cli(
+                home, 'auth-log-check', path, '--max-invalid-user', 1))
+            self.assertEqual(allowed['authentication']['invalid_user'], 1)
+            output = self.cli(
+                home, 'auth-log-check', path, '--max-failed', -1, code=1)
+            self.assertEqual(
+                output,
+                'Authentication outcome limits must be non-negative\n')
+            self.assertNotIn(str(path), output)
+            self.assertFalse(home.exists())
+
     def test_rfc_syslog_priority_precedes_message_words(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

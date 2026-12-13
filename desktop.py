@@ -683,7 +683,8 @@ class AccessLogSummaryWindow(tk.Toplevel):
     def compare(self):
         baseline = filedialog.askopenfilename(
             parent=self, title='Choose baseline HTTP access log',
-            filetypes=[('Log files', '*.log *.txt'), ('All files', '*')])
+            filetypes=[('Log files', '*.log *.txt *.gz *.gzip'),
+                       ('All files', '*')])
         if not baseline:
             return None
         result = self.command('access-log-compare', baseline, self.source)
@@ -789,7 +790,7 @@ class LogSummaryWindow(tk.Toplevel):
     def compare(self):
         baseline = filedialog.askopenfilename(parent=self,
                                               title='Choose baseline log',
-                                              filetypes=[('Log files', '*.log *.txt'),
+                                              filetypes=[('Log files', '*.log *.txt *.gz *.gzip'),
                                                          ('All files', '*')])
         if not baseline:
             return None
@@ -905,7 +906,7 @@ class Review:
     def log_summary(self):
         path = filedialog.askopenfilename(parent=self.output.winfo_toplevel(),
                                           title='Choose a local log',
-                                          filetypes=[('Log files', '*.log *.txt'),
+                                          filetypes=[('Log files', '*.log *.txt *.gz *.gzip'),
                                                      ('All files', '*')])
         if not path:
             return None

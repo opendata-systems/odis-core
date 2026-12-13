@@ -1,3 +1,4 @@
+import gzip
 import os
 from pathlib import Path
 import tempfile
@@ -245,18 +246,22 @@ class Window(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch('odis.generate') as generate:
             folder = Path(tmp)
             view = desktop.Review(root, folder / 'notebook')
-            source = folder / 'sensitive-server.log'
-            source.write_text(
+            source = folder / 'sensitive-server.log.gz'
+            source_content = (
                 'INFO startup for private-user\nERROR denied private-token\n'
                 '192.0.2.1 - private-user [date] "GET /secret HTTP/1.1" 200 1\n'
-                '192.0.2.2 - - [date] "POST /login HTTP/1.1" 500 0\n',
-                encoding='utf8')
-            with patch('desktop.filedialog.askopenfilename', return_value=str(source)):
+                '192.0.2.2 - - [date] "POST /login HTTP/1.1" 500 0\n')
+            source.write_bytes(gzip.compress(source_content.encode('utf8'), mtime=0))
+            with patch('desktop.filedialog.askopenfilename',
+                       return_value=str(source)) as dialog:
                 window = view.log_summary()
+            self.assertIn('*.gz', dialog.call_args.kwargs['filetypes'][0][1])
             root.update()
             details = window.details.get('1.0', 'end')
             summary = json.loads(details)
             self.assertEqual(summary['lines'], 4)
+            self.assertTrue(summary['compressed'])
+            self.assertEqual(summary['decoded_bytes'], len(source_content.encode('utf8')))
             self.assertEqual(summary['levels']['info'], 1)
             self.assertEqual(summary['levels']['error'], 1)
             self.assertNotIn('private-user', details)
@@ -290,8 +295,9 @@ class Window(unittest.TestCase):
                 '192.0.2.4 - - [date] "GET /old HTTP/1.1" 404 0\n',
                 encoding='utf8')
             with patch('desktop.filedialog.askopenfilename',
-                       return_value=str(access_baseline)):
+                       return_value=str(access_baseline)) as dialog:
                 access_comparison = access.compare()
+            self.assertIn('*.gz', dialog.call_args.kwargs['filetypes'][0][1])
             root.update()
             access_comparison_details = access_comparison.details.get('1.0', 'end')
             access_report = json.loads(access_comparison_details)
@@ -315,8 +321,10 @@ class Window(unittest.TestCase):
                 Path(str(access_comparison_target) + '.sha256').is_file())
             baseline = folder / 'baseline.log'
             baseline.write_text('INFO baseline\nWARNING old warning\n', encoding='utf8')
-            with patch('desktop.filedialog.askopenfilename', return_value=str(baseline)):
+            with patch('desktop.filedialog.askopenfilename',
+                       return_value=str(baseline)) as dialog:
                 comparison = window.compare()
+            self.assertIn('*.gz', dialog.call_args.kwargs['filetypes'][0][1])
             root.update()
             comparison_details = comparison.details.get('1.0', 'end')
             report = json.loads(comparison_details)

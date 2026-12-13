@@ -313,3 +313,7 @@ The local HTTP access-summary window explicitly selects a baseline and opens the
 ## 0.42.0 · Bounded gzip log inspection
 
 All offline severity and HTTP access summary, check, comparison and export paths automatically recognize a gzip stream by its header. The existing limit applies independently to both compressed source and decoded bytes, line and stable-snapshot protections remain active, SHA-256 binds the exact compressed source, and fixed-size reads expose only a compression flag and decoded byte count without paths or content.
+
+## 0.42.1 · Desktop gzip log review
+
+The local current-log and severity or HTTP baseline selectors explicitly include gzip files. Review windows show only the inherited compression metadata, content-free counts and exact source digest, while protected exports remain bound to the compressed source and are refused after any source change.

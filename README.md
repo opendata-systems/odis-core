@@ -682,6 +682,10 @@ python3 odis.py access-log-check ./access.log.1.gz --max-5xx 2
 
 ODIS recognizes gzip from its header rather than its filename. Both compressed source bytes and decoded bytes must fit the existing `--max-bytes` limit, decoded lines retain the 1 MiB limit, and processing remains chunked. `bytes` and SHA-256 describe the exact compressed source; gzip reports also add `compressed: true` and `decoded_bytes`. Malformed or incomplete streams are rejected without paths or partial results. All comparison, threshold, protected export and desktop review paths inherit the same behavior without background work or model calls.
 
+## 0.42.1 · Desktop gzip log review
+
+**Log summary…**, **Compare to baseline…** and **Compare to access baseline…** now list `.gz` and `.gzip` files directly. The existing review windows display only the safe compression metadata, counts, deltas and exact compressed-source digest. Digest-bound export is rejected if the compressed file changes after review; no decompressed content, source path, background read or model call is added.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

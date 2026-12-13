@@ -429,3 +429,7 @@ A finite foreground watch can explicitly write one protected content-free sessio
 ## 0.55.1 · Desktop watch-session export
 
 The local watch window aggregates every accepted poll independently of its 100-row display and enables protected session export only after explicit Stop. An optional checksum uses the shared verifier; restarting clears the prior aggregate, while read failure, close and in-flight results never publish automatically. No path, log line, source digest, notebook data or model request enters the report.
+
+## 0.55.2 · Desktop existing-line consent
+
+The watch window can explicitly include complete lines already present when Start is selected. The choice is locked for the active run, bound into the session summary and restored for the next review; the default continues to follow only new data. Existing read bounds, rotation behavior, content-free display and local-only operation remain unchanged.

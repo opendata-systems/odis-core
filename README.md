@@ -959,3 +959,7 @@ python3 odis.py verify-export ./watch-session.json
 ## 0.55.1 · Export a stopped desktop watch
 
 The watch window aggregates every completed poll, including rows older than the 100 displayed entries. Choose **Stop**, optionally enable **Checksum**, then select **Export session…**. The protected JSON uses `ended: stopped` and the same content-free fields as the CLI report. A new start clears the previous aggregate and disables export until that run is stopped. A read failure or closing the window does not publish a file. The report can be checked through **Verify export…** or `verify-export`.
+
+## 0.55.2 · Include existing lines in the desktop watch
+
+Enable **Include existing** before **Choose file & start…** to process complete lines already in the selected file. The option is locked while the watch runs and its value is recorded as `from_start` in an exported session summary. It remains off by default, so an ordinary start follows only newly completed lines. Per-poll bounds, thresholds and rotation handling are identical in both modes.

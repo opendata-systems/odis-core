@@ -1078,6 +1078,10 @@ class WatchWindow(tk.Toplevel):
         self.checksum = tk.BooleanVar(self, False)
         ttk.Checkbutton(controls, text='Checksum', variable=self.checksum).pack(
             side='left', padx=(8, 0))
+        self.from_start = tk.BooleanVar(self, False)
+        self.from_start_button = ttk.Checkbutton(
+            controls, text='Include existing', variable=self.from_start)
+        self.from_start_button.pack(side='left', padx=(8, 0))
         self.export_button = ttk.Button(
             controls, text='Export session…', command=self.export, state='disabled')
         self.export_button.pack(side='left', padx=(8, 0))
@@ -1120,14 +1124,16 @@ class WatchWindow(tk.Toplevel):
         path = filedialog.askopenfilename(parent=self, title='Choose an uncompressed local log')
         if not path:
             return
-        self.source = watch.Watch(path, kind)
+        include_existing = self.from_start.get()
+        self.source = watch.Watch(path, kind, include_existing)
         self.active_limits = limits
-        self.session = watch.Session(kind, False, limits)
+        self.session = watch.Session(kind, include_existing, limits)
         self.ended = None
         self.alerts = 0
         self.table.delete(*self.table.get_children())
-        self.status.configure(text='Starting at the end of the file…')
-        for widget in (self.start_button, self.kind, self.limits):
+        position = 'beginning' if include_existing else 'end'
+        self.status.configure(text=f'Starting at the {position} of the file…')
+        for widget in (self.start_button, self.kind, self.limits, self.from_start_button):
             widget.configure(state='disabled')
         self.stop_button.configure(state='normal')
         self.export_button.configure(state='disabled')
@@ -1175,6 +1181,7 @@ class WatchWindow(tk.Toplevel):
         self.stop_button.configure(state='disabled')
         self.kind.configure(state='readonly')
         self.limits.configure(state='normal')
+        self.from_start_button.configure(state='normal')
         if active and exportable and self.session is not None and self.session.polls:
             self.ended = 'stopped'
             self.export_button.configure(state='normal')

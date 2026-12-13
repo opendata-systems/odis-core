@@ -789,6 +789,10 @@ python3 odis.py verify-export ./firewall-summary.json
 
 The export uses mode `0600` on POSIX, atomic no-overwrite publication and sidecar rollback. `--expect-sha256` binds it to a previously reviewed plain or gzip source digest and rejects a changed log. The file contains no interface, address, port, protocol, packet field, message or source path; offline checksum verification detects later report changes but does not authenticate its author.
 
+## 0.47.2 · Desktop firewall summary review
+
+After choosing **Log summary…**, select **UFW summary…** to inspect the same plain or gzip source in a separate content-free window. Only source metadata and the five aggregate UFW action counts are displayed. **Export reviewed firewall summary…** uses the protected no-overwrite path, can add a checksum sidecar and binds the report to the displayed source digest; changing the file blocks export. No interface, address, port, protocol, packet field, message or path is displayed, and no background read or model call occurs.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

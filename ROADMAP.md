@@ -357,3 +357,7 @@ The offline CLI classifies standard UFW text or journald JSON `MESSAGE` markers 
 ## 0.47.1 · Verifiable firewall summary export
 
 The CLI writes content-free UFW action counts to a new mode-0600 JSON file with optional SHA-256 sidecar verification. Atomic no-overwrite publication can bind to the reviewed source digest, rolls back on sidecar conflicts and retains no interface, address, port, protocol, packet field, message, path or notebook record.
+
+## 0.47.2 · Desktop firewall summary review
+
+The local log-summary window explicitly opens a separate UFW action view for the same reviewed plain or gzip source. Protected export is bound to its displayed source digest and is refused if the log changes, with optional checksum output and no interface, address, port, protocol, packet field, message, path, background read or model call.

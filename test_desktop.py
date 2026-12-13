@@ -252,7 +252,9 @@ class Window(unittest.TestCase):
                 '192.0.2.1 - private-user [date] "GET /secret HTTP/1.1" 200 1\n'
                 '192.0.2.2 - - [date] "POST /login HTTP/1.1" 500 0\n'
                 'host sshd: Accepted publickey for accepted-user from 192.0.2.3\n'
-                'host sshd: Failed password for invalid user hidden from 192.0.2.4\n')
+                'host sshd: Failed password for invalid user hidden from 192.0.2.4\n'
+                'kernel: [UFW BLOCK] SRC=192.0.2.5 DST=10.0.0.1 DPT=22\n'
+                'kernel: [UFW ALLOW] SRC=192.0.2.6 DST=10.0.0.2 DPT=443\n')
             source.write_bytes(gzip.compress(source_content.encode('utf8'), mtime=0))
             with patch('desktop.filedialog.askopenfilename',
                        return_value=str(source)) as dialog:
@@ -261,7 +263,7 @@ class Window(unittest.TestCase):
             root.update()
             details = window.details.get('1.0', 'end')
             summary = json.loads(details)
-            self.assertEqual(summary['lines'], 6)
+            self.assertEqual(summary['lines'], 8)
             self.assertTrue(summary['compressed'])
             self.assertEqual(summary['decoded_bytes'], len(source_content.encode('utf8')))
             self.assertEqual(summary['levels']['info'], 1)
@@ -281,7 +283,7 @@ class Window(unittest.TestCase):
             access_summary = json.loads(access_details)
             self.assertEqual(access_summary['statuses']['2xx'], 1)
             self.assertEqual(access_summary['statuses']['5xx'], 1)
-            self.assertEqual(access_summary['statuses']['unknown'], 4)
+            self.assertEqual(access_summary['statuses']['unknown'], 6)
             self.assertNotIn('private-user', access_details)
             self.assertNotIn('/secret', access_details)
             access_target = folder / 'access-summary.json'
@@ -297,7 +299,7 @@ class Window(unittest.TestCase):
             auth_summary = json.loads(auth_details)
             self.assertEqual(auth_summary['authentication']['accepted'], 1)
             self.assertEqual(auth_summary['authentication']['invalid_user'], 1)
-            self.assertEqual(auth_summary['authentication']['unknown'], 4)
+            self.assertEqual(auth_summary['authentication']['unknown'], 6)
             self.assertNotIn('accepted-user', auth_details)
             self.assertNotIn('192.0.2.', auth_details)
             self.assertNotIn(str(source), auth_details)
@@ -308,6 +310,24 @@ class Window(unittest.TestCase):
                 auth.export_button.invoke()
             self.assertEqual(json.loads(auth_target.read_text('utf8')), auth_summary)
             self.assertTrue(Path(str(auth_target) + '.sha256').is_file())
+            firewall = window.firewall_summary()
+            root.update()
+            firewall_details = firewall.details.get('1.0', 'end')
+            firewall_summary = json.loads(firewall_details)
+            self.assertEqual(firewall_summary['firewall']['block'], 1)
+            self.assertEqual(firewall_summary['firewall']['allow'], 1)
+            self.assertEqual(firewall_summary['firewall']['unknown'], 6)
+            self.assertNotIn('192.0.2.', firewall_details)
+            self.assertNotIn('DPT', firewall_details)
+            self.assertNotIn(str(source), firewall_details)
+            firewall_target = folder / 'firewall-summary.json'
+            firewall.checksum.set(True)
+            with patch('desktop.filedialog.asksaveasfilename',
+                       return_value=str(firewall_target)):
+                firewall.export_button.invoke()
+            self.assertEqual(
+                json.loads(firewall_target.read_text('utf8')), firewall_summary)
+            self.assertTrue(Path(str(firewall_target) + '.sha256').is_file())
             auth_baseline = folder / 'baseline-auth.log'
             auth_baseline.write_text(
                 'host sshd: Accepted publickey for baseline-user from 192.0.2.8\n'
@@ -324,7 +344,7 @@ class Window(unittest.TestCase):
             self.assertEqual(auth_report['authentication_deltas']['accepted'], 0)
             self.assertEqual(auth_report['authentication_deltas']['failed'], -1)
             self.assertEqual(auth_report['authentication_deltas']['invalid_user'], 1)
-            self.assertEqual(auth_report['authentication_deltas']['unknown'], 4)
+            self.assertEqual(auth_report['authentication_deltas']['unknown'], 6)
             self.assertNotIn('baseline-user', auth_comparison_details)
             self.assertNotIn('accepted-user', auth_comparison_details)
             self.assertNotIn('192.0.2.', auth_comparison_details)
@@ -354,7 +374,7 @@ class Window(unittest.TestCase):
             self.assertEqual(access_report['status_deltas']['2xx'], 0)
             self.assertEqual(access_report['status_deltas']['4xx'], -1)
             self.assertEqual(access_report['status_deltas']['5xx'], 1)
-            self.assertEqual(access_report['status_deltas']['unknown'], 4)
+            self.assertEqual(access_report['status_deltas']['unknown'], 6)
             self.assertNotIn('baseline-user', access_comparison_details)
             self.assertNotIn('/secret', access_comparison_details)
             self.assertNotIn(str(access_baseline), access_comparison_details)
@@ -422,6 +442,16 @@ class Window(unittest.TestCase):
                     'Authentication log file changed since review',
                     error.call_args.args[1])
             self.assertFalse(changed_auth.exists())
+            changed_firewall = folder / 'changed-firewall.json'
+            with patch('desktop.filedialog.asksaveasfilename',
+                       return_value=str(changed_firewall)), \
+                    patch('desktop.messagebox.showerror') as error:
+                firewall.export_button.invoke()
+                error.assert_called_once()
+                self.assertIn(
+                    'Firewall log file changed since review',
+                    error.call_args.args[1])
+            self.assertFalse(changed_firewall.exists())
             changed_auth_comparison = folder / 'changed-auth-comparison.json'
             with patch('desktop.filedialog.asksaveasfilename',
                        return_value=str(changed_auth_comparison)), \

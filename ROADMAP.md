@@ -181,3 +181,7 @@ Authenticated loopback clients can page through the same thresholded heartbeat-g
 ## 0.24.0 · Heartbeat coverage summary
 
 The CLI summarizes one asset's event count, first and latest event times, number of intervals exceeding an explicit threshold, and longest positive interval. The metadata-only read is deterministic by event ID, leaves the database and schema unchanged, excludes names and credentials, and does not interpret a gap as proof of an incident.
+
+## 0.24.1 · Desktop heartbeat coverage summary
+
+The local heartbeat window loads the same coverage summary only after an explicit refresh and binds it to the currently reviewed gap threshold. It shows counts, event bounds and the longest positive interval without names, credentials, background polling, model calls or database changes.

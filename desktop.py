@@ -262,7 +262,7 @@ class HeartbeatHistoryWindow(tk.Toplevel):
     def __init__(self, parent, command, asset_id, rows):
         super().__init__(parent)
         self.title(f'ODIS · Asset {asset_id} heartbeats')
-        self.minsize(800, 320)
+        self.minsize(900, 360)
         self.command = command
         self.asset_id = asset_id
         self.cursors = []
@@ -298,9 +298,15 @@ class HeartbeatHistoryWindow(tk.Toplevel):
         self.gap_seconds.pack(side='left')
         self.gaps_button = ttk.Button(actions, text='Review gaps…', command=self.open_gaps)
         self.gaps_button.pack(side='left', padx=6)
+        self.summary_button = ttk.Button(actions, text='Refresh summary',
+                                         command=self.refresh_summary)
+        self.summary_button.pack(side='left')
         self.export_button = ttk.Button(actions, text='Export full timeline…',
                                         command=self.export)
         self.export_button.pack(side='right')
+        self.summary = ttk.Label(self, padding=(10, 0, 10, 10),
+                                 text='Coverage summary not loaded')
+        self.summary.grid(row=3, columnspan=2, sticky='w')
         self.render(rows)
 
     def fetch(self, before=None):
@@ -351,12 +357,8 @@ class HeartbeatHistoryWindow(tk.Toplevel):
             self.status.configure(text=result)
 
     def open_gaps(self):
-        try:
-            threshold = int(self.gap_threshold.get())
-            if not 1 <= threshold <= 86400:
-                raise ValueError
-        except ValueError:
-            messagebox.showerror('ODIS', 'Use a gap threshold of 1–86400 seconds', parent=self)
+        threshold = self._gap_threshold()
+        if threshold is None:
             return None
         result = self.command('asset-gaps', str(self.asset_id), '--longer-than',
                               str(threshold), '--limit', str(HeartbeatGapWindow.PAGE_SIZE + 1))
@@ -364,6 +366,33 @@ class HeartbeatHistoryWindow(tk.Toplevel):
             return None
         return HeartbeatGapWindow(self, self.command, self.asset_id, threshold,
                                   json.loads(result))
+
+    def _gap_threshold(self):
+        try:
+            threshold = int(self.gap_threshold.get())
+            if not 1 <= threshold <= 86400:
+                raise ValueError
+        except ValueError:
+            messagebox.showerror('ODIS', 'Use a gap threshold of 1–86400 seconds', parent=self)
+            return None
+        return threshold
+
+    def refresh_summary(self):
+        threshold = self._gap_threshold()
+        if threshold is None:
+            return None
+        result = self.command('asset-heartbeat-summary', str(self.asset_id),
+                              '--longer-than', str(threshold))
+        if result is None:
+            return None
+        row = json.loads(result)
+        longest = '—' if row['longest_gap_seconds'] is None else f"{row['longest_gap_seconds']}s"
+        first = row['first_received_utc'] or '—'
+        latest = row['last_received_utc'] or '—'
+        self.summary.configure(
+            text=(f"Coverage · {row['heartbeat_count']} events · {row['gap_count']} gaps over "
+                  f"{threshold}s · longest {longest} · first {first} · latest {latest}"))
+        return row
 
 
 class AssetsWindow(tk.Toplevel):

@@ -426,3 +426,7 @@ python3 odis.py asset-heartbeat-summary 1 --longer-than 300
 ```
 
 The local, read-only JSON reports the event count, first and latest event times by event ID, the number of intervals strictly exceeding the explicit threshold, and the longest positive interval. It returns no asset name, credentials, receipt hashes or model output, changes no database rows, and treats the figures as operator context rather than evidence of an incident.
+
+## 0.24.1 · Desktop heartbeat coverage summary
+
+In the heartbeat history window, set **Gap over (seconds)** and choose **Refresh summary**. The interface explicitly loads the same event count, event bounds, thresholded gap count and longest positive interval; changing the threshold requires another click. It does not poll in the background, display the asset name or call a model, and the figures remain operator context rather than an incident verdict.

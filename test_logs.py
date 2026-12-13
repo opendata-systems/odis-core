@@ -247,6 +247,90 @@ class LogSummary(unittest.TestCase):
             self.assertEqual(target.read_bytes(), before)
             self.assertFalse(home.exists())
 
+    def test_access_log_compare_returns_only_status_deltas_and_digests(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            home = folder / 'unused'
+            baseline = folder / 'private-baseline-access.log'
+            current = folder / 'private-current-access.log'
+            baseline_content = (
+                b'host - private-user [date] "GET /old HTTP/1.1" 200 1\n'
+                b'host - - [date] "GET /missing HTTP/1.1" 404 1\n')
+            current_content = (
+                b'host - other-user [date] "GET /new HTTP/1.1" 200 1\n'
+                b'host - - [date] "GET /failed HTTP/1.1" 500 1\n'
+                b'malformed private request\n')
+            baseline.write_bytes(baseline_content)
+            current.write_bytes(current_content)
+            output = self.cli(
+                home, 'access-log-compare', baseline, current)
+            result = json.loads(output)
+            self.assertEqual(result, {
+                'baseline_sha256': hashlib.sha256(baseline_content).hexdigest(),
+                'current_sha256': hashlib.sha256(current_content).hexdigest(),
+                'changed': True,
+                'bytes_delta': len(current_content) - len(baseline_content),
+                'lines_delta': 1,
+                'nonempty_lines_delta': 1,
+                'status_deltas': {
+                    '1xx': 0, '2xx': 0, '3xx': 0, '4xx': -1,
+                    '5xx': 1, 'unknown': 1,
+                },
+            })
+            self.assertNotIn('private-user', output)
+            self.assertNotIn('/failed', output)
+            self.assertNotIn(str(baseline), output)
+            same = json.loads(self.cli(
+                home, 'access-log-compare', current, current))
+            self.assertFalse(same['changed'])
+            self.assertTrue(all(
+                value == 0 for value in same['status_deltas'].values()))
+            self.assertFalse(home.exists())
+
+    def test_access_log_comparison_export_is_protected_and_bound(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            home = folder / 'unused'
+            baseline = folder / 'baseline.log'
+            current = folder / 'current.log'
+            baseline.write_bytes(
+                b'host - private-user [date] "GET /ok HTTP/1.1" 200 1\n')
+            current.write_bytes(
+                b'host - private-user [date] "GET /bad HTTP/1.1" 500 1\n')
+            baseline_digest = hashlib.sha256(baseline.read_bytes()).hexdigest()
+            current_digest = hashlib.sha256(current.read_bytes()).hexdigest()
+            target = folder / 'access-comparison.json'
+            output = self.cli(
+                home, 'access-log-compare-export', baseline, current,
+                '--output', target, '--checksum',
+                '--expect-baseline-sha256', baseline_digest,
+                '--expect-current-sha256', current_digest)
+            self.assertEqual(
+                output, 'Exported access log comparison with SHA-256\n')
+            report = json.loads(target.read_text(encoding='utf-8'))
+            self.assertEqual(report['status_deltas']['2xx'], -1)
+            self.assertEqual(report['status_deltas']['5xx'], 1)
+            serialized = target.read_text(encoding='utf-8')
+            self.assertNotIn('private-user', serialized)
+            self.assertNotIn('/bad', serialized)
+            self.assertEqual(
+                self.cli(home, 'verify-export', target),
+                'Export checksum verified\n')
+            if os.name == 'posix':
+                self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+            current.write_bytes(
+                b'host - - [date] "GET /changed HTTP/1.1" 503 1\n')
+            changed = folder / 'changed.json'
+            output = self.cli(
+                home, 'access-log-compare-export', baseline, current,
+                '--output', changed,
+                '--expect-baseline-sha256', baseline_digest,
+                '--expect-current-sha256', current_digest, code=1)
+            self.assertEqual(
+                output, 'Current access log changed since review\n')
+            self.assertFalse(changed.exists())
+            self.assertFalse(home.exists())
+
     def test_limit_and_input_fail_without_disclosing_path(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

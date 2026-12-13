@@ -218,6 +218,25 @@ def access_summary(path, max_bytes=MAX_BYTES):
     return json.dumps({**result, 'statuses': counts}, indent=2)
 
 
+def compare_access(baseline_path, current_path, max_bytes=MAX_BYTES):
+    """Compare two access logs using only response-class deltas."""
+    baseline = json.loads(access_summary(baseline_path, max_bytes))
+    current = json.loads(access_summary(current_path, max_bytes))
+    return json.dumps({
+        'baseline_sha256': baseline['sha256'],
+        'current_sha256': current['sha256'],
+        'changed': baseline['sha256'] != current['sha256'],
+        'bytes_delta': current['bytes'] - baseline['bytes'],
+        'lines_delta': current['lines'] - baseline['lines'],
+        'nonempty_lines_delta': (
+            current['nonempty_lines'] - baseline['nonempty_lines']),
+        'status_deltas': {
+            name: current['statuses'][name] - baseline['statuses'][name]
+            for name in baseline['statuses']
+        },
+    }, indent=2)
+
+
 def compare(baseline_path, current_path, max_bytes=MAX_BYTES):
     """Compare two bounded logs using only content-free summaries."""
     baseline = json.loads(summarize(baseline_path, max_bytes))
@@ -317,6 +336,28 @@ def export_access_summary(path, output, max_bytes=MAX_BYTES, checksum=False,
             raise ValueError('Access log file changed since review')
     return _export_report(
         summary, output, checksum, 'access-log-summary', 'access log summary')
+
+
+def export_access_comparison(baseline_path, current_path, output,
+                             max_bytes=MAX_BYTES, checksum=False,
+                             expected_baseline_sha256=None,
+                             expected_current_sha256=None):
+    """Publish protected access-log deltas without request content."""
+    report = json.loads(compare_access(
+        baseline_path, current_path, max_bytes))
+    for expected, key, label in (
+            (expected_baseline_sha256, 'baseline_sha256', 'Baseline'),
+            (expected_current_sha256, 'current_sha256', 'Current')):
+        if expected is None:
+            continue
+        if not re.fullmatch(r'[0-9a-f]{64}', expected):
+            raise ValueError(
+                f'Expected {label.lower()} SHA-256 must be 64 lowercase hex characters')
+        if report[key] != expected:
+            raise ValueError(f'{label} access log changed since review')
+    return _export_report(
+        report, output, checksum, 'access-log-comparison',
+        'access log comparison')
 
 
 def export_comparison(baseline_path, current_path, output,

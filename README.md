@@ -642,6 +642,19 @@ python3 odis.py access-log-check ./synthetic-access.log --max-5xx 2 --max-4xx 10
 
 The default allows no `5xx` and does not limit `4xx`. The command prints the same content-free summary and exits `2` when a configured count is exceeded, `0` when limits pass, and `1` for invalid input or a runtime error. Limits must be non-negative. No scheduler or notebook is created, and a threshold breach remains an operational review signal rather than proof of malicious activity.
 
+## 0.41.0 · Verifiable HTTP access comparison
+
+Compare an approved baseline and current access log, then optionally export the report:
+
+```sh
+python3 odis.py access-log-compare ./baseline-access.log ./current-access.log
+python3 odis.py access-log-compare-export ./baseline-access.log ./current-access.log \
+  --output ./access-comparison.json --checksum
+python3 odis.py verify-export ./access-comparison.json
+```
+
+The report contains only both source hashes, `changed`, signed byte and line deltas, and signed deltas for `1xx`–`5xx` plus unknown lines. The export uses mode `0600` on POSIX, atomic no-overwrite publication and optional sidecar rollback. `--expect-baseline-sha256` and `--expect-current-sha256` bind it to both reviewed sources. Client addresses, identities, methods, URLs, user agents, paths and request content are never returned or stored; deltas remain review signals rather than incident conclusions.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

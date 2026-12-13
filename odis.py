@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.40.0'
+VERSION = '0.41.0'
 
 
 def connect(home):
@@ -159,6 +159,24 @@ def main(argv=None):
                                    metavar='BYTES')
     access_log_export.add_argument('--checksum', action='store_true')
     access_log_export.add_argument('--expect-sha256')
+    access_log_compare = sub.add_parser(
+        'access-log-compare', allow_abbrev=False,
+        help='Compare HTTP response classes without printing request content')
+    access_log_compare.add_argument('baseline', type=Path)
+    access_log_compare.add_argument('current', type=Path)
+    access_log_compare.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
+                                    metavar='BYTES')
+    access_log_compare_export = sub.add_parser(
+        'access-log-compare-export', allow_abbrev=False,
+        help='Write a protected content-free HTTP access comparison JSON')
+    access_log_compare_export.add_argument('baseline', type=Path)
+    access_log_compare_export.add_argument('current', type=Path)
+    access_log_compare_export.add_argument('--output', type=Path, required=True)
+    access_log_compare_export.add_argument(
+        '--max-bytes', type=int, default=logs.MAX_BYTES, metavar='BYTES')
+    access_log_compare_export.add_argument('--checksum', action='store_true')
+    access_log_compare_export.add_argument('--expect-baseline-sha256')
+    access_log_compare_export.add_argument('--expect-current-sha256')
     log_check = sub.add_parser(
         'log-check', allow_abbrev=False,
         help='Exit 2 when a bounded local log contains critical or error lines')
@@ -384,6 +402,24 @@ def main(argv=None):
             print(logs.export_access_summary(
                 args.path, args.output, args.max_bytes, args.checksum,
                 args.expect_sha256))
+            return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'access-log-compare':
+        try:
+            print(logs.compare_access(
+                args.baseline, args.current, args.max_bytes))
+            return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'access-log-compare-export':
+        try:
+            print(logs.export_access_comparison(
+                args.baseline, args.current, args.output,
+                args.max_bytes, args.checksum,
+                args.expect_baseline_sha256, args.expect_current_sha256))
             return 0
         except ValueError as exc:
             print(exc, file=sys.stderr)

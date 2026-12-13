@@ -297,3 +297,7 @@ The local log-summary window explicitly opens a separate HTTP status-class view 
 ## 0.40.0 · Machine-readable HTTP access check
 
 The offline CLI emits the same content-free HTTP access summary and exits with status 2 when `5xx` exceeds its explicit non-negative limit or, when selected, `4xx` exceeds a separate limit. Status 0 means both limits pass and 1 means invalid input or runtime failure; no scheduler, notebook, request data or incident verdict is created.
+
+## 0.41.0 · Verifiable HTTP access comparison
+
+The offline CLI compares an approved baseline and current HTTP access log using only source hashes, metadata deltas and signed response-class deltas. A protected mode-0600 no-overwrite export can bind both reviewed digests and add a verifiable sidecar; no address, identity, request, URL, path, notebook data, network request or model call is emitted.

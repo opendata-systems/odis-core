@@ -922,3 +922,14 @@ python3 odis.py log-watch ./access.log --kind access --from-start --interval 5 -
 Follow one uncompressed regular file in the foreground. Choose `severity` (default), `access`, `auth` or `firewall`. Each JSON line reports counts for that poll only. The first poll is immediate, then polls are 2 seconds apart by default (1–3600). Stop with Ctrl+C or set a positive poll count including the first poll. No scheduler, notebook, model or network is involved.
 
 By default, existing data including a partial last line is skipped. Use `--from-start` to include it. Only newline-terminated lines count. Each poll reads up to 4 MiB of log data, with a 1 MiB line limit. `backlog_bytes` shows unread bytes at the sampled size. A new file identity (`replaced`), shrink or changed 64-byte tail at the cursor (`reset`) restarts at byte zero and drops pending fragments. Fast rotations or same-tail rewrites can escape detection. Missing or unreadable files stop the command. The cursor lives only in memory.
+
+## 0.53.0 · Flag counts above a limit
+
+```sh
+python3 odis.py log-watch ./server.log --max critical=0 --max error=3
+python3 odis.py log-watch ./access.log --kind access --max 5xx=2 --stop-on-alert
+```
+
+Choose counter names from the selected summary (for example `failed` for auth or `block` for firewall). Supply each once with up to ten decimal digits. Each poll adds an `exceeded` array listing counters strictly above their limits. Equality passes. Counts reset every poll and apply to the batch read, so a backlog can split events across polls. These signals need operator review. No notification leaves the terminal.
+
+With `--stop-on-alert` the first alert exits 2. Otherwise a finite run exits 2 if any poll exceeded a limit, or 0 if all passed. Errors exit 1 and Ctrl+C exits 130. With no limits the original JSON is unchanged.

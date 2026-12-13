@@ -409,3 +409,7 @@ Invalid numeric journald priorities fall back to message classification. All fou
 ## 0.52.0 · Foreground log monitoring
 
 The local log-watch CLI streams per-poll counts for severity, HTTP, authentication or UFW. It follows completed new lines by default, bounds reads and handles detected rotation without joining fragments. Live model verification remains pending before tagging.
+
+## 0.53.0 · Local watch thresholds
+
+Repeated --max options flag per-poll counter increases above explicit limits. Finite runs remember earlier alerts and --stop-on-alert can exit immediately with status 2. Local output only.

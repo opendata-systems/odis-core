@@ -98,6 +98,41 @@ class LogWatch(unittest.TestCase):
         with patch('modules.watch.time.sleep', side_effect=KeyboardInterrupt):
             self.cli('--polls', '2', code=130)
 
+    def test_thresholds_are_opt_in_and_strictly_greater(self):
+        self.append(b'FATAL private\nERROR private\nERROR private\n')
+        self.assertNotIn('exceeded', json.loads(self.cli('--from-start')))
+        equal = self.cli('--from-start', '--max', 'critical=1', '--max', 'error=2')
+        self.assertEqual(json.loads(equal)['exceeded'], [])
+        with patch('modules.watch.time.sleep') as wait:
+            result = self.cli('--polls', '3', '--from-start', '--max', 'error=1',
+                              '--max', 'critical=0', '--stop-on-alert', code=2)
+        wait.assert_not_called()
+        self.assertEqual(json.loads(result)['exceeded'], ['error', 'critical'])
+
+    def test_finish_remembers_alert_but_counters_reset_every_poll(self):
+        self.append(b'{"status":503}\n')
+        with patch('modules.watch.time.sleep') as wait:
+            result = self.cli('--kind', 'access', '--from-start', '--max', '5xx=0',
+                              '--polls', '2', code=2)
+        self.assertEqual([json.loads(x)['exceeded'] for x in result.splitlines()],
+                         [['5xx'], []])
+        wait.assert_called_once()
+
+    def test_limits_match_the_selected_kind(self):
+        self.append(b'Failed password for private\n[UFW BLOCK] private\n')
+        for kind, key in [('auth', 'failed'), ('firewall', 'block')]:
+            result = self.cli('--kind', kind, '--from-start', '--max', key + '=0', code=2)
+            self.assertEqual(json.loads(result)['exceeded'], [key])
+
+    def test_invalid_limits_fail_before_open_and_omit_input(self):
+        with patch('modules.logs.open_log') as opened:
+            for spec in ('5xx=0', 'private=0', 'error=-1', 'error=', 'error=0.5',
+                         'error=+1', 'error=１２', 'error=12345678901', 'error'):
+                self.cli('--max', spec, code=1)
+            self.cli('--max', 'error=1', '--max', 'error=0', code=1)
+            self.cli('--stop-on-alert', code=1)
+        opened.assert_not_called()
+
     def test_reject_invalid_sources_and_options(self):
         for option, value in [('--interval', '0'), ('--interval', '3601'), ('--polls', '0')]:
             self.cli(option, value, code=1)

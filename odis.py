@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs, watch)
 from modules.adapters import generate
 
-VERSION = '0.52.0'
+VERSION = '0.53.0'
 
 
 def connect(home):
@@ -148,6 +148,10 @@ def main(argv=None):
     log_watch.add_argument('--from-start', action='store_true', help='Include existing lines')
     log_watch.add_argument('--interval', type=int, default=2, metavar='SECONDS')
     log_watch.add_argument('--polls', type=int, help='Stop after this many polls')
+    log_watch.add_argument('--max', action='append', default=[], metavar='COUNTER=COUNT',
+                           help='Report counts above a per-poll limit (repeat for other counters)')
+    log_watch.add_argument('--stop-on-alert', action='store_true',
+                           help='Exit 2 on the first poll over a limit (requires --max)')
     log_summary = sub.add_parser(
         'log-summary', allow_abbrev=False,
         help='Summarize a bounded local log without printing its content')
@@ -536,10 +540,18 @@ def main(argv=None):
             return 1
     if args.action == 'log-watch':
         try:
+            limits = watch.parse_limits(args.kind, args.max)
+            if args.stop_on_alert and not limits:
+                raise ValueError('--stop-on-alert requires at least one --max')
+            alerted = False
             for report in watch.reports(args.path, args.kind, args.from_start,
-                                        args.interval, args.polls):
+                                        args.interval, args.polls, limits):
                 print(json.dumps(report), flush=True)
-            return 0
+                if report.get('exceeded'):
+                    alerted = True
+                    if args.stop_on_alert:
+                        return 2
+            return 2 if alerted else 0
         except KeyboardInterrupt:
             return 130
         except ValueError as exc:

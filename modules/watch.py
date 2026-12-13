@@ -86,12 +86,31 @@ class Watch:
                 'backlog_bytes': size - self.offset}
 
 
-def reports(path, kind, from_start, interval, polls):
+def parse_limits(kind, options):
+    """Validate every counter before opening the source."""
+    labels = logs.KINDS[kind][1]
+    limits = {}
+    for option in options:
+        name, _, value = option.partition('=')
+        if (name not in labels or name in limits or not value.isascii()
+                or not value.isdecimal() or len(value) > 10):
+            raise ValueError('Use distinct --max COUNTER=COUNT values (0–9999999999). '
+                             'Available counters are ' + ', '.join(labels))
+        limits[name] = int(value)
+    return limits
+
+
+def reports(path, kind, from_start, interval, polls, limits=None):
     if not 1 <= interval <= 3600 or (polls is not None and polls < 1):
         raise ValueError('Use an interval of 1–3600 seconds and a positive poll count')
     source = Watch(path, kind, from_start)
     while True:
-        yield source.poll()
+        report = source.poll()
+        if limits:
+            counts = report[source.field]
+            report['exceeded'] = [name for name, limit in limits.items()
+                                  if counts[name] > limit]
+        yield report
         if polls is not None:
             polls -= 1
             if not polls:

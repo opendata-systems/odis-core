@@ -132,5 +132,5 @@ class ServeCommand(unittest.TestCase):
             token = 't' * 32
             with patch.dict(os.environ, {'ODIS_API_TOKEN': token}, clear=True):
                 self.assertEqual(odis.main(['--home', str(home), 'serve', '--port', '8765']), 0)
-            serve.assert_called_once_with(home / 'memory.sqlite3', 8765, token, '0.15.1')
+            serve.assert_called_once_with(home / 'memory.sqlite3', 8765, token, odis.VERSION)
             self.assertTrue((home / 'memory.sqlite3').is_file())

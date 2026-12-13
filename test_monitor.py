@@ -1,6 +1,8 @@
 from contextlib import closing, redirect_stderr, redirect_stdout
+import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -49,3 +51,54 @@ class Monitor(unittest.TestCase):
         audit = self.cli('audit')
         self.assertNotIn('server-1', audit)
         self.assertNotIn('line', audit)
+
+    def test_agent_enrollment_writes_one_protected_secret(self):
+        self.cli('asset-add', 'server-1')
+        target = self.home.parent / 'collector.json'
+        output = self.cli('agent-enroll', 1, '--output', target)
+        self.assertEqual(output, 'Enrolled asset 1\n')
+        credential = json.loads(target.read_text(encoding='utf-8'))
+        self.assertEqual(credential['asset'], 1)
+        self.assertGreaterEqual(len(credential['token']), 32)
+        if os.name == 'posix':
+            self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+        with closing(sqlite3.connect(self.home / 'memory.sqlite3')) as db:
+            stored, created = db.execute(
+                'SELECT token_hash,token_created_utc FROM assets WHERE id=1').fetchone()
+        self.assertEqual(stored, hashlib.sha256(credential['token'].encode('ascii')).hexdigest())
+        self.assertIsNotNone(created)
+        self.assertNotIn(credential['token'], output)
+        self.assertNotIn(str(target), self.cli('audit'))
+        self.assertNotIn(credential['token'].encode('ascii'),
+                         (self.home / 'memory.sqlite3').read_bytes())
+
+    def test_agent_enrollment_rotates_and_never_overwrites(self):
+        self.cli('asset-add', 'server-1')
+        first = self.home.parent / 'first.json'
+        second = self.home.parent / 'second.json'
+        self.cli('agent-enroll', 1, '--output', first)
+        first_token = json.loads(first.read_text(encoding='utf-8'))['token']
+        self.cli('agent-enroll', 1, '--output', second)
+        second_token = json.loads(second.read_text(encoding='utf-8'))['token']
+        self.assertNotEqual(first_token, second_token)
+        before = second.read_bytes()
+        self.cli('agent-enroll', 1, '--output', second, code=1)
+        self.assertEqual(second.read_bytes(), before)
+        with closing(sqlite3.connect(self.home / 'memory.sqlite3')) as db:
+            stored = db.execute('SELECT token_hash FROM assets WHERE id=1').fetchone()[0]
+        self.assertEqual(stored, hashlib.sha256(second_token.encode('ascii')).hexdigest())
+
+    def test_agent_enrollment_validation_and_legacy_migration(self):
+        self.home.mkdir()
+        with closing(sqlite3.connect(self.home / 'memory.sqlite3')) as db, db:
+            db.execute('''CREATE TABLE assets(
+                id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE,
+                created_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)''')
+        self.cli('assets')
+        with closing(sqlite3.connect(self.home / 'memory.sqlite3')) as db:
+            columns = {row[1] for row in db.execute('PRAGMA table_info(assets)')}
+        self.assertIn('token_hash', columns)
+        self.assertIn('token_created_utc', columns)
+        self.cli('agent-enroll', 99, '--output', self.home.parent / 'missing.json', code=1)
+        self.cli('asset-add', 'server-1')
+        self.cli('agent-enroll', 1, '--output', self.home.parent / 'secret.txt', code=1)

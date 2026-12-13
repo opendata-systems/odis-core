@@ -113,3 +113,7 @@ The local database can register named monitoring targets and timestamp heartbeat
 ## 0.15.1 · Read-only asset API
 
 Authenticated loopback clients can read the same asset state with a validated stale threshold. Status includes the asset count. The API still rejects heartbeat writes, leaving state changes in the local CLI until an agent authentication protocol is designed.
+
+## 0.16.0 · Local collector enrollment
+
+An existing asset can rotate a random collector token into a new mode-0600 JSON credential file. SQLite stores only its SHA-256 hash and creation time, with an additive migration for existing databases. The command never prints or audits the token or path and never replaces a destination. No network endpoint consumes this credential yet.

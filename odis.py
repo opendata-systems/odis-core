@@ -11,7 +11,7 @@ import sys
 from modules import REGISTRY, documents, plans, history, coordinator, images, adapters, api, monitor
 from modules.adapters import generate
 
-VERSION = '0.15.1'
+VERSION = '0.16.0'
 
 
 def connect(home):
@@ -33,6 +33,8 @@ def run(db, args):
         return monitor.add(db, args.name)
     if args.action == 'heartbeat':
         return monitor.heartbeat(db, args.id)
+    if args.action == 'agent-enroll':
+        return monitor.enroll(db, args.id, args.output)
     if args.action == 'assets':
         return monitor.assets(db, args.stale_after)
     if args.action == 'history':
@@ -97,6 +99,11 @@ def main(argv=None):
     server.add_argument('--port', type=int, default=8765)
     sub.add_parser('asset-add', help='Register a local monitoring target').add_argument('name')
     sub.add_parser('heartbeat', help='Record a heartbeat for one asset').add_argument('id', type=int)
+    enroll = sub.add_parser('agent-enroll', allow_abbrev=False,
+                            help='Rotate and write a local collector credential')
+    enroll.add_argument('id', type=int)
+    enroll.add_argument('--output', type=Path, required=True,
+                        help='Write a new protected .json credential file')
     assets = sub.add_parser('assets', help='List assets and heartbeat state')
     assets.add_argument('--stale-after', type=int, default=300, metavar='SECONDS')
     sub.add_parser('image-preview', help='Inspect a PNG offline').add_argument('path', type=Path)

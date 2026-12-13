@@ -279,3 +279,15 @@ curl -H "Authorization: Bearer $ODIS_API_TOKEN" \
 ```
 
 The response contains the validated threshold and asset rows with ID, name, last heartbeat time and state. `/v1/status` now includes the asset count. The API still rejects all writes, including heartbeat submission. A network agent endpoint requires a separate credential, replay-protection and enrollment design.
+
+## 0.16.0 · Local collector enrollment
+
+Create or rotate a credential for an existing asset. The destination must be a new JSON file.
+
+```sh
+python3 odis.py agent-enroll 1 --output ./accounting-agent.json
+```
+
+The file contains the asset ID and a random bearer token. On POSIX systems it is created with mode `0600`; keep it outside repositories, shared folders and backups that are not approved for secrets. ODIS stores only the token's SHA-256 hash and creation time. Re-enrollment immediately rotates the database hash, so the previous credential becomes obsolete. The command prints only the asset ID, never the token or destination, and does not replace files.
+
+This credential is preparation for a same-host collector. Version 0.16.0 does not accept it through HTTP and the API remains read-only. SHA-256 storage protects the plaintext at rest but does not make a stolen credential safe. Remote agents still require a separately reviewed TLS or mutually authenticated transport and enrollment protocol.

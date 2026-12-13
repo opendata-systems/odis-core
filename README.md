@@ -514,3 +514,15 @@ python3 odis.py asset-attention --stale-after 300
 ```
 
 The JSON contains the explicit threshold and an ID-sorted `attention` array with only `id` and `state` (`stale` or `never`). Online assets, names, heartbeat timestamps, credentials and receipt hashes are excluded. The command is read-only, performs no network request or background polling, and provides triage context rather than proof of an outage or intrusion.
+
+## 0.30.1 · Verifiable fleet attention export
+
+Write the complete minimal attention queue to a protected file:
+
+```sh
+python3 odis.py asset-attention-export --output ./asset-attention.json \
+  --stale-after 300 --checksum
+python3 odis.py verify-export ./asset-attention.json
+```
+
+The export retains only the explicit threshold, IDs and `stale` or `never` states. JSON and sidecar use mode `0600` on POSIX, existing destinations are never replaced, and a sidecar conflict removes the newly linked JSON. Offline verification detects later changes but does not authenticate the exporter.

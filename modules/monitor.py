@@ -383,6 +383,42 @@ def export_asset_summary_file(db, path, stale_after=300, checksum=False):
     return f'Exported asset summary{suffix}'
 
 
+def export_asset_attention_file(db, path, stale_after=300, checksum=False):
+    """Export the minimal attention queue without names or timestamps."""
+    path = Path(path)
+    if path.suffix.lower() != '.json':
+        raise ValueError('Choose a new .json file')
+    report = json.loads(asset_attention(db, stale_after))
+    sidecar = Path(str(path) + '.sha256')
+    with tempfile.TemporaryDirectory(dir=path.parent, prefix='.odis-') as folder:
+        staged = Path(folder) / 'asset-attention.json'
+        with open(staged, 'x', encoding='utf-8',
+                  opener=lambda name, flags: os.open(name, flags, 0o600)) as out:
+            json.dump(report, out, ensure_ascii=False, indent=2)
+            out.write('\n')
+        staged_checksum = Path(folder) / 'asset-attention.json.sha256'
+        if checksum:
+            with open(staged_checksum, 'x', encoding='ascii',
+                      opener=lambda name, flags: os.open(name, flags, 0o600)) as out:
+                out.write(_file_digest(staged) + '\n')
+        published = False
+        try:
+            os.link(staged, path)
+            published = True
+            if checksum:
+                os.link(staged_checksum, sidecar)
+        except FileExistsError:
+            if published:
+                _remove_own_link(staged, path)
+            raise ValueError('Destination or checksum exists. Choose a new .json file.') from None
+        except OSError:
+            if published:
+                _remove_own_link(staged, path)
+            raise
+    suffix = ' with SHA-256' if checksum else ''
+    return f'Exported asset attention queue{suffix}'
+
+
 def export_heartbeat_file(db, asset_id, path, checksum=False):
     """Export one asset's event metadata without credentials or receipt hashes."""
     path = Path(path)

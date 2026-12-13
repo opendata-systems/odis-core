@@ -221,3 +221,7 @@ The local CLI emits the same name-free fleet summary and exits with status 2 whe
 ## 0.30.0 · Minimal fleet attention queue
 
 The local CLI lists only the IDs and derived states of stale and never-seen assets at an explicit threshold. Online assets, names, heartbeat timestamps and credentials are excluded, enabling least-disclosure operator triage without a model, network request, background polling or database change.
+
+## 0.30.1 · Verifiable fleet attention export
+
+The CLI writes the complete minimal attention queue to a new mode-0600 JSON file with an optional SHA-256 sidecar. Atomic no-overwrite publication includes only the explicit threshold, IDs and stale or never-seen states, rolls back on sidecar conflicts and changes no asset or heartbeat rows.

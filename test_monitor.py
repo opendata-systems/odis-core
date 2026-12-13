@@ -354,6 +354,49 @@ class Monitor(unittest.TestCase):
         self.cli('asset-summary-export', '--output', self.home.parent / 'invalid-summary.json',
                  '--stale-after', 0, code=1)
 
+    def test_asset_attention_export_is_protected_minimal_and_verifiable(self):
+        self.cli('asset-add', 'sensitive-stale-name')
+        self.cli('asset-add', 'sensitive-never-name')
+        self.cli('heartbeat', 1)
+        with closing(sqlite3.connect(self.home / 'memory.sqlite3')) as db, db:
+            db.execute("UPDATE heartbeats SET received_utc='2000-01-01 00:00:00'")
+        credential = self.home.parent / 'attention-credential.json'
+        self.cli('agent-enroll', 1, '--output', credential)
+        token = json.loads(credential.read_text(encoding='utf-8'))['token']
+        target = self.home.parent / 'asset-attention.json'
+        output = self.cli('asset-attention-export', '--output', target,
+                          '--stale-after', 60, '--checksum')
+        self.assertEqual(output, 'Exported asset attention queue with SHA-256\n')
+        data = json.loads(target.read_text(encoding='utf-8'))
+        self.assertEqual(data, {
+            'stale_after': 60,
+            'attention': [{'id': 1, 'state': 'stale'},
+                          {'id': 2, 'state': 'never'}],
+        })
+        serialized = target.read_text(encoding='utf-8')
+        self.assertNotIn('sensitive-', serialized)
+        self.assertNotIn('received', serialized)
+        self.assertNotIn(token, serialized)
+        self.assertNotIn('token_hash', serialized)
+        self.assertNotIn('key_hash', serialized)
+        self.assertEqual(self.cli('verify-export', target), 'Export checksum verified\n')
+        if os.name == 'posix':
+            self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(Path(str(target) + '.sha256').stat().st_mode & 0o777, 0o600)
+        before = target.read_bytes()
+        self.cli('asset-attention-export', '--output', target, code=1)
+        self.assertEqual(target.read_bytes(), before)
+        blocked = self.home.parent / 'blocked-asset-attention.json'
+        sidecar = Path(str(blocked) + '.sha256')
+        sidecar.write_text('existing', encoding='ascii')
+        self.cli('asset-attention-export', '--output', blocked, '--checksum', code=1)
+        self.assertFalse(blocked.exists())
+        self.assertEqual(sidecar.read_text(encoding='ascii'), 'existing')
+        self.cli('asset-attention-export', '--output', self.home.parent / 'attention.txt',
+                 code=1)
+        self.cli('asset-attention-export', '--output',
+                 self.home.parent / 'invalid-attention.json', '--stale-after', 0, code=1)
+
     def test_heartbeat_export_is_protected_secret_free_and_verifiable(self):
         self.cli('asset-add', 'sensitive-server-name')
         self.cli('heartbeat', 1)

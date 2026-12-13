@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor)
 from modules.adapters import generate
 
-VERSION = '0.30.0'
+VERSION = '0.30.1'
 
 
 def connect(home):
@@ -54,6 +54,9 @@ def run(db, args):
         return monitor.export_file(db, args.output, args.stale_after, args.checksum)
     if args.action == 'asset-summary-export':
         return monitor.export_asset_summary_file(
+            db, args.output, args.stale_after, args.checksum)
+    if args.action == 'asset-attention-export':
+        return monitor.export_asset_attention_file(
             db, args.output, args.stale_after, args.checksum)
     if args.action == 'asset-heartbeat-export':
         return monitor.export_heartbeat_file(db, args.id, args.output, args.checksum)
@@ -180,6 +183,15 @@ def main(argv=None):
     asset_summary_export.add_argument('--stale-after', type=int, default=300,
                                       metavar='SECONDS')
     asset_summary_export.add_argument(
+        '--checksum', action='store_true',
+        help='Also create OUTPUT.sha256 without overwriting files')
+    asset_attention_export = sub.add_parser(
+        'asset-attention-export', allow_abbrev=False,
+        help='Write the minimal fleet attention queue to new JSON')
+    asset_attention_export.add_argument('--output', type=Path, required=True)
+    asset_attention_export.add_argument('--stale-after', type=int, default=300,
+                                        metavar='SECONDS')
+    asset_attention_export.add_argument(
         '--checksum', action='store_true',
         help='Also create OUTPUT.sha256 without overwriting files')
     heartbeat_export = sub.add_parser('asset-heartbeat-export', allow_abbrev=False,

@@ -158,7 +158,7 @@ class HistoryWindow(tk.Toplevel):
 
 
 class AssetsWindow(tk.Toplevel):
-    """Read-only local view of heartbeat-derived asset state."""
+    """Local review and explicit export of heartbeat-derived asset state."""
 
     def __init__(self, parent, command):
         super().__init__(parent)
@@ -195,22 +195,58 @@ class AssetsWindow(tk.Toplevel):
         scroll = ttk.Scrollbar(self, orient='vertical', command=self.table.yview)
         scroll.grid(row=1, column=1, sticky='ns', padx=(0, 10), pady=(0, 10))
         self.table.configure(yscrollcommand=scroll.set)
+        actions = ttk.Frame(self, padding=(10, 0, 10, 10))
+        actions.grid(row=2, columnspan=2, sticky='ew')
+        self.checksum = tk.BooleanVar(self, False)
+        ttk.Checkbutton(actions, text='Write .sha256 sidecar',
+                        variable=self.checksum).pack(side='left')
+        self.export_button = ttk.Button(actions, text='Export full snapshot…',
+                                        command=self.export)
+        self.export_button.pack(side='right')
         self.rows = []
+        self.loaded_threshold = None
         self.refresh()
 
-    def refresh(self):
+    def _seconds(self):
         try:
             seconds = int(self.threshold.get())
             if not 1 <= seconds <= 86400:
                 raise ValueError
         except ValueError:
             messagebox.showerror('ODIS', 'Use a stale threshold of 1–86400 seconds', parent=self)
+            return None
+        return seconds
+
+    def refresh(self):
+        seconds = self._seconds()
+        if seconds is None:
             return
         result = self.command('assets', '--stale-after', str(seconds))
         if result is None:
             return
         self.rows = json.loads(result)
+        self.loaded_threshold = seconds
         self.render()
+
+    def export(self):
+        seconds = self._seconds()
+        if seconds is None:
+            return
+        if seconds != self.loaded_threshold:
+            messagebox.showerror('ODIS',
+                                 'Refresh after changing the threshold before export',
+                                 parent=self)
+            return
+        path = filedialog.asksaveasfilename(parent=self, title='Choose a new file',
+                                            defaultextension='.json',
+                                            filetypes=[('JSON', '*.json')])
+        if not path:
+            return
+        extra = ['--checksum'] if self.checksum.get() else []
+        result = self.command('asset-export', '--output', path, '--stale-after', str(seconds),
+                              *extra)
+        if result:
+            self.status.configure(text=result)
 
     def render(self, event=None):
         selected = self.rows

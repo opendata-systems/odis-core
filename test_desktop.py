@@ -41,6 +41,26 @@ class Window(unittest.TestCase):
             window.filter.event_generate('<<ComboboxSelected>>')
             root.update()
             self.assertEqual(window.table.get_children(), ('1', '2'))
+            snapshot = home / 'asset-state.json'
+            window.checksum.set(True)
+            with patch('desktop.filedialog.asksaveasfilename', return_value=str(snapshot)):
+                window.export_button.invoke()
+            exported = json.loads(snapshot.read_text('utf8'))
+            self.assertEqual(exported['stale_after'], 300)
+            self.assertEqual([row['id'] for row in exported['assets']], [1, 2])
+            self.assertNotIn('token', json.dumps(exported))
+            self.assertTrue(Path(str(snapshot) + '.sha256').is_file())
+            with patch('desktop.filedialog.askopenfilename', return_value=str(snapshot)):
+                view.verify_export()
+            self.assertEqual(view.output.get('1.0', 'end').strip(),
+                             'Export checksum verified')
+            window.threshold.set('60')
+            with patch('desktop.messagebox.showerror') as error, \
+                    patch('desktop.filedialog.asksaveasfilename') as dialog:
+                window.export_button.invoke()
+                error.assert_called_once()
+                self.assertIn('Refresh', error.call_args.args[1])
+                dialog.assert_not_called()
             window.threshold.set('0')
             with patch('desktop.messagebox.showerror') as error:
                 window.refresh()

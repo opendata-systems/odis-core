@@ -137,3 +137,7 @@ The asset window summarizes online, stale and never-seen counts and filters the 
 ## 0.18.0 · Verifiable asset snapshots
 
 The CLI writes the current derived asset state and explicit stale threshold to a new mode-0600 JSON file, with an optional adjacent SHA-256 sidecar accepted by the existing offline verifier. The atomic no-overwrite flow exports only IDs, names, latest heartbeat times and states—never collector tokens, token hashes or idempotency receipts—and does not change the database.
+
+## 0.18.1 · Desktop asset snapshot export
+
+The asset window exports the full reviewed snapshot through the same protected CLI path, with an optional SHA-256 sidecar. Export requires the current stale threshold to match the last successful refresh, so a changed threshold cannot silently disagree with the reviewed table. State filters remain display-only and never narrow the exported registry.

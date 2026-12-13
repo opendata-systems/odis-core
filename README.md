@@ -337,3 +337,7 @@ python3 odis.py verify-export ./asset-state.json
 ```
 
 The snapshot records the explicit threshold plus asset IDs, names, latest heartbeat UTC and state. It never contains collector tokens, token hashes or idempotency receipts. The JSON and sidecar are created with mode `0600` on POSIX, existing destinations are not replaced, and a sidecar collision rolls back the new JSON. SHA-256 detects later changes but does not authenticate the creator; asset names may still be operationally sensitive.
+
+## 0.18.1 · Desktop asset snapshot export
+
+In the **Assets** window, choose whether to write a `.sha256` sidecar and select **Export full snapshot…**. The current threshold must match the last successful refresh; after changing it, refresh and review the table before exporting. The export always contains the full registry, even when the window is filtered to one state, and uses the same protected, no-overwrite CLI path described above. The main-window **Verify export…** action verifies its sidecar offline.

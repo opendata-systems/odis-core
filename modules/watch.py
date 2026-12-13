@@ -1,5 +1,6 @@
 """Foreground, in-memory polling of one local append-only log."""
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 import re
@@ -288,7 +289,7 @@ def _session_report(path):
         if ('duration_ms' in report
                 and (not has_start or not count(report['duration_ms']))):
             raise ValueError
-        return report
+        return report, hashlib.sha256(content).hexdigest()
     except (OSError, ValueError, UnicodeError, RecursionError, logs.MissingLog):
         raise ValueError('Invalid watch session report') from None
     finally:
@@ -298,13 +299,15 @@ def _session_report(path):
 
 def compare_sessions(baseline_path, current_path):
     """Compare two strict content-free session exports without reading source logs."""
-    baseline = _session_report(baseline_path)
-    current = _session_report(current_path)
+    baseline, baseline_sha256 = _session_report(baseline_path)
+    current, current_sha256 = _session_report(current_path)
     if baseline['kind'] != current['kind']:
         raise ValueError('Watch session kinds do not match')
     field, _, _ = logs.KINDS[baseline['kind']]
     result = {
         'kind': baseline['kind'],
+        'baseline_sha256': baseline_sha256,
+        'current_sha256': current_sha256,
         'from_start_changed': baseline['from_start'] != current['from_start'],
         'baseline_ended': baseline['ended'],
         'current_ended': current['ended'],
@@ -324,6 +327,27 @@ def compare_sessions(baseline_path, current_path):
     if 'duration_ms' in baseline and 'duration_ms' in current:
         result['duration_ms_delta'] = current['duration_ms'] - baseline['duration_ms']
     return json.dumps(result, indent=2)
+
+
+def export_session_comparison(baseline_path, current_path, output, checksum=False,
+                              expected_baseline_sha256=None,
+                              expected_current_sha256=None):
+    """Publish strict session deltas bound to both reviewed export files."""
+    validate_session_output(output, checksum)
+    report = json.loads(compare_sessions(baseline_path, current_path))
+    for expected, key, label in (
+            (expected_baseline_sha256, 'baseline_sha256', 'Baseline'),
+            (expected_current_sha256, 'current_sha256', 'Current')):
+        if expected is None:
+            continue
+        if not re.fullmatch(r'[0-9a-f]{64}', expected):
+            raise ValueError(
+                f'Expected {label.lower()} SHA-256 must be 64 lowercase hex characters')
+        if report[key] != expected:
+            raise ValueError(f'{label} watch-session export changed since review')
+    return logs._export_report(
+        report, output, checksum, 'watch-session-comparison',
+        'watch session comparison')
 
 
 def reports(path, kind, from_start, interval, polls, limits=None):

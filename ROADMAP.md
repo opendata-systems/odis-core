@@ -453,3 +453,7 @@ The comparison check exits with status 2 when line, alert-poll or explicitly sel
 ## 0.57.2 · Desktop watch-session comparison review
 
 The local desktop explicitly selects baseline and current watch-session exports and opens the same strictly validated content-free comparison in a read-only window. It displays no selected paths, opens neither original logs nor the notebook for comparison, and never starts a model or background read.
+
+## 0.57.3 · Verifiable watch-session comparison export
+
+The CLI writes a protected mode-0600 no-overwrite comparison with optional SHA-256 sidecar verification. The report includes hashes of both exact session-export files and can require both reviewed hashes before atomic publication, while retaining no selected path, original log content, notebook record or model data.

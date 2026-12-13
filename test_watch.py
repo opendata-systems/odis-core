@@ -219,8 +219,33 @@ class LogWatch(unittest.TestCase):
         self.assertEqual(report['event_deltas']['update'], 1)
         self.assertEqual(report['levels_deltas']['error'], 1)
         self.assertIn('duration_ms_delta', report)
+        self.assertRegex(report['baseline_sha256'], r'^[0-9a-f]{64}$')
+        self.assertRegex(report['current_sha256'], r'^[0-9a-f]{64}$')
         model.assert_not_called()
         self.assertFalse(self.home.exists())
+
+        target = self.path.parent / 'comparison.json'
+        output = io.StringIO()
+        with redirect_stdout(output), redirect_stderr(output):
+            code = odis.main([
+                '--home', str(self.home), 'watch-session-compare-export',
+                str(baseline_path), str(current_path), '--output', str(target),
+                '--checksum', '--expect-baseline-sha256', report['baseline_sha256'],
+                '--expect-current-sha256', report['current_sha256']])
+        self.assertEqual(code, 0, output.getvalue())
+        self.assertEqual(output.getvalue(),
+                         'Exported watch session comparison with SHA-256\n')
+        self.assertEqual(json.loads(target.read_text('utf8')), report)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(odis.main([
+                '--home', str(self.home), 'verify-export', str(target)]), 0)
+        with self.assertRaisesRegex(ValueError, 'Current watch-session export changed'):
+            changed = json.loads(current_path.read_text('utf8'))
+            changed['ended'] = 'stopped'
+            current_path.write_text(json.dumps(changed), encoding='utf8')
+            watch.export_session_comparison(
+                baseline_path, current_path, self.path.parent / 'changed.json',
+                expected_current_sha256=report['current_sha256'])
 
         invalid = self.path.parent / 'invalid.json'
         payload = json.loads(baseline_path.read_text('utf8'))

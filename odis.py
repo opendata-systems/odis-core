@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs, watch)
 from modules.adapters import generate
 
-VERSION = '0.57.2'
+VERSION = '0.57.3'
 
 
 def connect(home):
@@ -161,6 +161,15 @@ def main(argv=None):
         help='Compare two strict content-free watch-session exports')
     watch_compare.add_argument('baseline', type=Path)
     watch_compare.add_argument('current', type=Path)
+    watch_export = sub.add_parser(
+        'watch-session-compare-export', allow_abbrev=False,
+        help='Export a protected comparison bound to both session files')
+    watch_export.add_argument('baseline', type=Path)
+    watch_export.add_argument('current', type=Path)
+    watch_export.add_argument('--output', type=Path, required=True)
+    watch_export.add_argument('--checksum', action='store_true')
+    watch_export.add_argument('--expect-baseline-sha256')
+    watch_export.add_argument('--expect-current-sha256')
     watch_check = sub.add_parser(
         'watch-session-compare-check', allow_abbrev=False,
         help='Exit 2 when selected watch-session deltas exceed explicit limits')
@@ -600,6 +609,15 @@ def main(argv=None):
     if args.action == 'watch-session-compare':
         try:
             print(watch.compare_sessions(args.baseline, args.current))
+            return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'watch-session-compare-export':
+        try:
+            print(watch.export_session_comparison(
+                args.baseline, args.current, args.output, args.checksum,
+                args.expect_baseline_sha256, args.expect_current_sha256))
             return 0
         except ValueError as exc:
             print(exc, file=sys.stderr)

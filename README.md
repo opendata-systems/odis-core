@@ -993,3 +993,13 @@ At least one explicit non-negative limit is required. The command prints the sam
 ## 0.57.2 · Review watch-session comparisons in the desktop
 
 Run `python3 desktop.py`, choose **Compare sessions…**, then explicitly select the baseline and current JSON exports. A separate read-only window shows the same strict content-free comparison as the CLI. The selected paths are not displayed, original logs and notebook data are not opened for the comparison, and no model or background read is started.
+
+## 0.57.3 · Export a verifiable watch-session comparison
+
+```sh
+python3 odis.py watch-session-compare-export baseline.json current.json \
+  --output comparison.json --checksum
+python3 odis.py verify-export comparison.json
+```
+
+The protected mode-`0600` report includes SHA-256 hashes of both exact session-export files and never overwrites an existing destination or requested sidecar. Automation or reviewed workflows can pass `--expect-baseline-sha256` and `--expect-current-sha256`; publication then fails if either selected export changed after review. Paths, original log content and notebook data are not included.

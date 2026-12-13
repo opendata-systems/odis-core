@@ -1,13 +1,17 @@
-"""Authenticated read-only metadata API bound to fixed loopback."""
+"""Authenticated metadata and heartbeat API bound to fixed loopback."""
 from contextlib import closing
 import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+import re
 import sqlite3
 from urllib.parse import parse_qs, urlsplit
 
 from modules import history, monitor
+
+
+HEARTBEAT_PATH = re.compile(r'/v1/assets/([1-9][0-9]*)/heartbeat')
 
 
 def validate_token(token):
@@ -69,6 +73,46 @@ def _assets(database, query):
     return {'assets': assets, 'stale_after': stale_after}
 
 
+def _collector_token(headers):
+    values = headers.get_all('Authorization', [])
+    if len(values) != 1 or not values[0].startswith('Bearer '):
+        return None
+    token = values[0][7:]
+    try:
+        encoded = token.encode('ascii')
+    except UnicodeEncodeError:
+        return None
+    if not 32 <= len(encoded) <= 256 or any(byte < 33 or byte > 126 for byte in encoded):
+        return None
+    return token
+
+
+def _idempotency_key(headers):
+    values = headers.get_all('Idempotency-Key', [])
+    if len(values) != 1:
+        return None
+    try:
+        encoded = values[0].encode('ascii')
+    except UnicodeEncodeError:
+        return None
+    if not 32 <= len(encoded) <= 128 or any(byte < 33 or byte > 126 for byte in encoded):
+        return None
+    return values[0]
+
+
+def _empty_body(headers):
+    if headers.get_all('Transfer-Encoding', []):
+        return False
+    lengths = headers.get_all('Content-Length', [])
+    return not lengths or (len(lengths) == 1 and lengths[0] == '0')
+
+
+def _heartbeat(database, asset_id, token, idempotency_key):
+    with closing(sqlite3.connect(database)) as db, db:
+        db.execute('PRAGMA foreign_keys=ON')
+        return monitor.authenticated_heartbeat(db, asset_id, token, idempotency_key)
+
+
 def make_server(database, port, token, version):
     if port != 0:
         validate_port(port)
@@ -97,8 +141,8 @@ def make_server(database, port, token, version):
             self.wfile.write(payload)
 
         def authorized(self):
-            supplied = self.headers.get('Authorization', '')
-            return hmac.compare_digest(supplied, expected)
+            supplied = self.headers.get_all('Authorization', [])
+            return len(supplied) == 1 and hmac.compare_digest(supplied[0], expected)
 
         def do_GET(self):
             request = urlsplit(self.path)
@@ -126,11 +170,39 @@ def make_server(database, port, token, version):
                 self.reply(503, {'error': 'database_unavailable'})
 
         def do_POST(self):
+            request = urlsplit(self.path)
+            match = HEARTBEAT_PATH.fullmatch(request.path)
+            if match is None:
+                self.reply(405, {'error': 'read_only'})
+                return
+            token = _collector_token(self.headers)
+            raw_asset_id = match.group(1)
+            if token is None or len(raw_asset_id) > 19:
+                self.reply(401, {'error': 'unauthorized'}, authenticate=True)
+                return
+            asset_id = int(raw_asset_id)
+            if asset_id > 9223372036854775807:
+                self.reply(401, {'error': 'unauthorized'}, authenticate=True)
+                return
+            key = _idempotency_key(self.headers)
+            if request.query or key is None or not _empty_body(self.headers):
+                self.close_connection = True
+                self.reply(400, {'error': 'invalid_request'})
+                return
+            try:
+                body = _heartbeat(database, asset_id, token, key)
+                self.reply(202 if body['accepted'] else 200, body)
+            except PermissionError:
+                self.reply(401, {'error': 'unauthorized'}, authenticate=True)
+            except sqlite3.Error:
+                self.reply(503, {'error': 'database_unavailable'})
+
+        def reject_write(self):
             self.reply(405, {'error': 'read_only'})
 
-        do_PUT = do_POST
-        do_PATCH = do_POST
-        do_DELETE = do_POST
+        do_PUT = reject_write
+        do_PATCH = reject_write
+        do_DELETE = reject_write
 
     server = ThreadingHTTPServer(('127.0.0.1', port), Handler)
     server.daemon_threads = True

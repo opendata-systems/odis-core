@@ -291,3 +291,18 @@ python3 odis.py agent-enroll 1 --output ./accounting-agent.json
 The file contains the asset ID and a random bearer token. On POSIX systems it is created with mode `0600`; keep it outside repositories, shared folders and backups that are not approved for secrets. ODIS stores only the token's SHA-256 hash and creation time. Re-enrollment immediately rotates the database hash, so the previous credential becomes obsolete. The command prints only the asset ID, never the token or destination, and does not replace files.
 
 This credential is preparation for a same-host collector. Version 0.16.0 does not accept it through HTTP and the API remains read-only. SHA-256 storage protects the plaintext at rest but does not make a stolen credential safe. Remote agents still require a separately reviewed TLS or mutually authenticated transport and enrollment protocol.
+
+## 0.16.1 · Authenticated loopback heartbeats
+
+A collector running on the same computer can submit an empty heartbeat with its asset credential and a fresh idempotency key:
+
+```sh
+TOKEN=$(python3 -c 'import json; print(json.load(open("accounting-agent.json"))["token"])')
+KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Idempotency-Key: $KEY" \
+  http://127.0.0.1:8765/v1/assets/1/heartbeat
+```
+
+The endpoint accepts no body or query string. A new event returns HTTP 202; retrying the same 32–128 character printable ASCII key returns HTTP 200 and the original timestamp without creating another heartbeat. The database stores SHA-256 hashes of the token and key, not their plaintext. The global `ODIS_API_TOKEN` cannot replace an asset credential. Token rotation invalidates the old credential, and all other POST, PUT, PATCH and DELETE requests remain closed.
+
+This is a loopback-only building block, not a remote agent protocol. It has no TLS, certificate identity, revocation list, clock proof, rate limiting or protection after a credential file is stolen. Keep the service on `127.0.0.1`; do not proxy or expose it to a network.

@@ -11,7 +11,7 @@ import sys
 from modules import REGISTRY, documents, plans, history, coordinator, images, adapters, api, monitor
 from modules.adapters import generate
 
-VERSION = '0.16.0'
+VERSION = '0.16.1'
 
 
 def connect(home):
@@ -95,7 +95,7 @@ def main(argv=None):
     p.add_argument('--version', action='version', version=VERSION)
     p.add_argument('--home', type=Path, default=Path(os.getenv('ODIS_HOME', '~/.odis')).expanduser())
     sub = p.add_subparsers(dest='action', required=True)
-    server = sub.add_parser('serve', help='Run the authenticated read-only loopback API')
+    server = sub.add_parser('serve', help='Run the authenticated loopback API')
     server.add_argument('--port', type=int, default=8765)
     sub.add_parser('asset-add', help='Register a local monitoring target').add_argument('name')
     sub.add_parser('heartbeat', help='Record a heartbeat for one asset').add_argument('id', type=int)

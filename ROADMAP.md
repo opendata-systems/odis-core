@@ -117,3 +117,7 @@ Authenticated loopback clients can read the same asset state with a validated st
 ## 0.16.0 · Local collector enrollment
 
 An existing asset can rotate a random collector token into a new mode-0600 JSON credential file. SQLite stores only its SHA-256 hash and creation time, with an additive migration for existing databases. The command never prints or audits the token or path and never replaces a destination. No network endpoint consumes this credential yet.
+
+## 0.16.1 · Authenticated loopback heartbeats
+
+A same-host collector can submit an empty heartbeat to its asset-specific endpoint. Its separate bearer token is compared by hash, and a required 32–128 character idempotency key prevents the same event from creating another row. Only hashes are stored. All other API writes remain closed, and the fixed loopback binding, silent access log and additive receipt table preserve local operation and existing databases.

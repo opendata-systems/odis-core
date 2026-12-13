@@ -1,4 +1,5 @@
 from contextlib import closing, redirect_stderr, redirect_stdout
+from concurrent.futures import ThreadPoolExecutor
 import http.client
 import io
 import json
@@ -33,10 +34,12 @@ class LocalAPI(unittest.TestCase):
         self.server.server_close()
         self.worker.join(3)
 
-    def request(self, path, token=None, method='GET'):
+    def request(self, path, token=None, method='GET', *, headers=None, body=None):
         connection = http.client.HTTPConnection('127.0.0.1', self.port, timeout=3)
-        headers = {} if token is None else {'Authorization': 'Bearer ' + token}
-        connection.request(method, path, headers=headers)
+        headers = {} if headers is None else dict(headers)
+        if token is not None:
+            headers['Authorization'] = 'Bearer ' + token
+        connection.request(method, path, body=body, headers=headers)
         response = connection.getresponse()
         body = response.read()
         result = response.status, dict(response.getheaders()), json.loads(body)
@@ -114,6 +117,83 @@ class LocalAPI(unittest.TestCase):
             with self.subTest(query=query):
                 status, _, body = self.request('/v1/assets?' + query, self.token)
                 self.assertEqual((status, body), (400, {'error': 'invalid_query'}))
+
+    def enroll(self, name='server-1'):
+        target = self.home.parent / (name + '.json')
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(odis.main(['--home', str(self.home), 'asset-add', name]), 0)
+            self.assertEqual(odis.main(['--home', str(self.home), 'agent-enroll', '1',
+                                        '--output', str(target)]), 0)
+        return json.loads(target.read_text(encoding='utf-8'))['token']
+
+    def submit(self, token, key, *, asset=1, path=None, body=None):
+        headers = {'Authorization': 'Bearer ' + token}
+        if key is not None:
+            headers['Idempotency-Key'] = key
+        return self.request(path or f'/v1/assets/{asset}/heartbeat', method='POST',
+                            headers=headers, body=body)
+
+    def test_authenticated_heartbeat_is_idempotent(self):
+        token = self.enroll()
+        key = 'event-' + 'x' * 32
+        status, _, first = self.submit(token, key)
+        self.assertEqual(status, 202)
+        self.assertEqual(first['asset'], 1)
+        self.assertEqual((first['accepted'], first['duplicate']), (True, False))
+        status, _, duplicate = self.submit(token, key)
+        self.assertEqual(status, 200)
+        self.assertEqual((duplicate['accepted'], duplicate['duplicate']), (False, True))
+        self.assertEqual(duplicate['received_utc'], first['received_utc'])
+        status, _, second = self.submit(token, 'event-' + 'y' * 32)
+        self.assertEqual(status, 202)
+        self.assertTrue(second['accepted'])
+        with closing(sqlite3.connect(self.home / 'memory.sqlite3')) as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM heartbeats').fetchone()[0], 2)
+            hashes = [row[0] for row in db.execute('SELECT key_hash FROM heartbeat_receipts')]
+        self.assertEqual(len(hashes), 2)
+        self.assertNotIn(key, hashes)
+
+    def test_concurrent_retry_creates_one_heartbeat(self):
+        token = self.enroll()
+        key = 'event-' + 'x' * 32
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda _: self.submit(token, key)[0], range(2)))
+        self.assertEqual(sorted(results), [200, 202])
+        with closing(sqlite3.connect(self.home / 'memory.sqlite3')) as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM heartbeats').fetchone()[0], 1)
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM heartbeat_receipts').fetchone()[0], 1)
+        self.assertNotIn(key.encode('ascii'), (self.home / 'memory.sqlite3').read_bytes())
+
+    def test_heartbeat_uses_asset_token_and_rotation(self):
+        old_token = self.enroll()
+        key = 'event-' + 'x' * 32
+        for token, asset in ((None, 1), (self.token, 1), ('z' * 43, 1), (old_token, 99)):
+            headers = {'Idempotency-Key': key}
+            if token is not None:
+                headers['Authorization'] = 'Bearer ' + token
+            status, _, body = self.request(f'/v1/assets/{asset}/heartbeat', method='POST',
+                                           headers=headers)
+            self.assertEqual((status, body), (401, {'error': 'unauthorized'}))
+        rotated = self.home.parent / 'rotated.json'
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(odis.main(['--home', str(self.home), 'agent-enroll', '1',
+                                        '--output', str(rotated)]), 0)
+        new_token = json.loads(rotated.read_text(encoding='utf-8'))['token']
+        self.assertEqual(self.submit(old_token, key)[0], 401)
+        self.assertEqual(self.submit(new_token, key)[0], 202)
+        self.assertEqual(self.submit(new_token, key, asset=10 ** 30)[0], 401)
+
+    def test_heartbeat_request_is_strict_and_other_writes_stay_closed(self):
+        token = self.enroll()
+        valid = 'event-' + 'x' * 32
+        for key, path, body in ((None, None, None), ('short', None, None),
+                                (valid, '/v1/assets/1/heartbeat?x=1', None),
+                                (valid, None, b'{}')):
+            with self.subTest(key=key, path=path, body=body):
+                status, _, response = self.submit(token, key, path=path, body=body)
+                self.assertEqual((status, response), (400, {'error': 'invalid_request'}))
+        self.assertEqual(self.request('/v1/status', self.token, 'POST')[0], 405)
+        self.assertEqual(self.request('/v1/assets/1/heartbeat', method='PUT')[0], 405)
 
 
 class ServeCommand(unittest.TestCase):

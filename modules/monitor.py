@@ -1,5 +1,6 @@
 """Minimal local asset registry and heartbeat state."""
 import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
@@ -22,6 +23,13 @@ def initialize(db):
     );
     CREATE INDEX IF NOT EXISTS heartbeats_asset_time
         ON heartbeats(asset_id, received_utc DESC);
+    CREATE TABLE IF NOT EXISTS heartbeat_receipts(
+        asset_id INTEGER NOT NULL, key_hash TEXT NOT NULL,
+        heartbeat_id INTEGER NOT NULL,
+        PRIMARY KEY(asset_id, key_hash),
+        FOREIGN KEY(asset_id) REFERENCES assets(id),
+        FOREIGN KEY(heartbeat_id) REFERENCES heartbeats(id)
+    );
     """)
     columns = {row[1] for row in db.execute('PRAGMA table_info(assets)')}
     if 'token_hash' not in columns:
@@ -54,6 +62,34 @@ def heartbeat(db, asset_id):
     key = db.execute('INSERT INTO heartbeats(asset_id) VALUES (?)', (asset_id,)).lastrowid
     received = db.execute('SELECT received_utc FROM heartbeats WHERE id=?', (key,)).fetchone()[0]
     return json.dumps({'asset': asset_id, 'received_utc': received})
+
+
+def authenticated_heartbeat(db, asset_id, token, idempotency_key):
+    """Record one authenticated heartbeat, or return its prior receipt."""
+    token_hash = hashlib.sha256(token.encode('ascii')).hexdigest()
+    key_hash = hashlib.sha256(idempotency_key.encode('ascii')).hexdigest()
+    db.execute('BEGIN IMMEDIATE')
+    row = db.execute('SELECT token_hash FROM assets WHERE id=?', (asset_id,)).fetchone()
+    stored = '' if row is None or row[0] is None else row[0]
+    if not hmac.compare_digest(stored, token_hash):
+        raise PermissionError('Unauthorized collector')
+    prior = db.execute('''SELECT heartbeats.received_utc
+                          FROM heartbeat_receipts
+                          JOIN heartbeats ON heartbeats.id=heartbeat_receipts.heartbeat_id
+                          WHERE heartbeat_receipts.asset_id=?
+                            AND heartbeat_receipts.key_hash=?''',
+                       (asset_id, key_hash)).fetchone()
+    if prior:
+        return {'asset': asset_id, 'received_utc': prior[0],
+                'accepted': False, 'duplicate': True}
+    heartbeat_id = db.execute(
+        'INSERT INTO heartbeats(asset_id) VALUES (?)', (asset_id,)).lastrowid
+    received = db.execute(
+        'SELECT received_utc FROM heartbeats WHERE id=?', (heartbeat_id,)).fetchone()[0]
+    db.execute('''INSERT INTO heartbeat_receipts(asset_id,key_hash,heartbeat_id)
+                  VALUES (?,?,?)''', (asset_id, key_hash, heartbeat_id))
+    return {'asset': asset_id, 'received_utc': received,
+            'accepted': True, 'duplicate': False}
 
 
 def enroll(db, asset_id, path):

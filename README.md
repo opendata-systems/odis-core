@@ -467,3 +467,15 @@ python3 odis.py asset-summary --stale-after 300
 ```
 
 The local JSON contains the explicit threshold, total asset count and online, stale and never-seen counts. It applies the same state rules as `assets`, but returns no asset names, heartbeat timestamps, credentials, receipt hashes or model output. The command is read-only, performs no background polling and treats the counts as operator context rather than proof of an incident.
+
+## 0.27.1 · Verifiable fleet summary export
+
+Write the aggregate fleet state to a protected file:
+
+```sh
+python3 odis.py asset-summary-export --output ./fleet-summary.json \
+  --stale-after 300 --checksum
+python3 odis.py verify-export ./fleet-summary.json
+```
+
+The JSON contains only the explicit threshold and aggregate asset, online, stale and never-seen counts. It excludes names, heartbeat timestamps, credentials and receipt hashes. JSON and sidecar use mode `0600` on POSIX, existing destinations are never replaced, and a sidecar conflict rolls back the new JSON. Verification detects later changes but does not authenticate the exporter.

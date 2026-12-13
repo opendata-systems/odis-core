@@ -201,3 +201,7 @@ Authenticated loopback clients can read the same thresholded coverage summary th
 ## 0.27.0 · Fleet heartbeat-state summary
 
 The local CLI counts registered assets in online, stale and never-seen states at an explicit threshold without returning asset names or event details. The deterministic read shares the existing state rules, changes no rows or schema, performs no background work and requires no model.
+
+## 0.27.1 · Verifiable fleet summary export
+
+The CLI writes the name-free fleet heartbeat-state summary to a new mode-0600 JSON file with an optional SHA-256 sidecar. The atomic no-overwrite flow records only the explicit threshold and aggregate counts, rolls back on sidecar conflicts, and changes no database state.

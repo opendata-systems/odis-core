@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor)
 from modules.adapters import generate
 
-VERSION = '0.27.0'
+VERSION = '0.27.1'
 
 
 def connect(home):
@@ -48,6 +48,9 @@ def run(db, args):
         return monitor.asset_summary(db, args.stale_after)
     if args.action == 'asset-export':
         return monitor.export_file(db, args.output, args.stale_after, args.checksum)
+    if args.action == 'asset-summary-export':
+        return monitor.export_asset_summary_file(
+            db, args.output, args.stale_after, args.checksum)
     if args.action == 'asset-heartbeat-export':
         return monitor.export_heartbeat_file(db, args.id, args.output, args.checksum)
     if args.action == 'asset-gap-export':
@@ -157,6 +160,15 @@ def main(argv=None):
     asset_export.add_argument('--stale-after', type=int, default=300, metavar='SECONDS')
     asset_export.add_argument('--checksum', action='store_true',
                               help='Also create OUTPUT.sha256 without overwriting files')
+    asset_summary_export = sub.add_parser(
+        'asset-summary-export', allow_abbrev=False,
+        help='Write fleet heartbeat-state counts to new JSON')
+    asset_summary_export.add_argument('--output', type=Path, required=True)
+    asset_summary_export.add_argument('--stale-after', type=int, default=300,
+                                      metavar='SECONDS')
+    asset_summary_export.add_argument(
+        '--checksum', action='store_true',
+        help='Also create OUTPUT.sha256 without overwriting files')
     heartbeat_export = sub.add_parser('asset-heartbeat-export', allow_abbrev=False,
                                       help='Write one asset heartbeat history to new JSON')
     heartbeat_export.add_argument('id', type=int)

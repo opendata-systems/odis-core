@@ -1,5 +1,5 @@
 # ODIS Core
-**OpenData Intelligence System** · 0.11.1 · [Русский](README.ru.md)
+**OpenData Intelligence System** · 0.12.0 · [Русский](README.ru.md)
 
 A small local notebook for exploring how much context an AI assistant needs. Choose a note, inspect it offline, then decide whether a local model may read it.
 
@@ -186,3 +186,14 @@ Add `--record` to an approved `vision` command to save only the run type, model 
 ## 0.11.1 · Filter run types
 
 Use `python3 odis.py history --kind plan` or `--kind vision` to page through one run type. The exclusive `--before` cursor applies after the filter. The desktop History window has the same all, plan and vision choices. Export still requires explicit run IDs and can include either type.
+
+## 0.12.0 · Verify an exported file
+
+Add `--checksum` to a file export to create a restricted sidecar without changing the JSON format.
+
+```sh
+python3 odis.py export 41 57 --output selected.json --checksum
+python3 odis.py verify-export selected.json
+```
+
+The second command reads `selected.json.sha256`, streams the JSON bytes and reports only whether they match. It does not open or create the notebook. Both destinations must be new. Keep the files together after copying. The checksum detects changes after export but does not prove who created either file. Response inclusion still requires `--include-response`.

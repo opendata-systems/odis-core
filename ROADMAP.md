@@ -81,3 +81,7 @@ Successful approved vision requests can opt in to the same local history and exp
 ## 0.11.1 · History type filters
 
 CLI and desktop history can isolate plan or vision runs while keeping ID cursor pagination stable. Exports continue to use explicit selected IDs across both types.
+
+## 0.12.0 · Verifiable exports
+
+File exports can opt in to a restricted SHA-256 sidecar. Offline verification streams the JSON without opening the notebook or printing its contents. Existing JSON output and database rows are unchanged. A matching sidecar detects later changes but does not authenticate who created the files.

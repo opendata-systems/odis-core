@@ -1,4 +1,6 @@
 """Explicit local history for successful, approved model runs."""
+import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
@@ -81,7 +83,43 @@ def records(db, ids=None, include_response=False, *, before=None, limit=50, kind
     return json.dumps(rows, ensure_ascii=False, indent=2)
 
 
-def export_file(db, ids, include_response, path):
+def _digest(path):
+    checksum = hashlib.sha256()
+    with path.open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            checksum.update(chunk)
+    return checksum.hexdigest()
+
+
+def checksum_path(path):
+    return Path(str(path) + '.sha256')
+
+
+def _remove_own_link(staged, published):
+    """Roll back only while the destination still names the staged inode."""
+    try:
+        if os.path.samefile(staged, published):
+            published.unlink()
+    except FileNotFoundError:
+        pass
+
+
+def verify_export(path):
+    sidecar = checksum_path(path)
+    if not path.is_file() or not sidecar.is_file():
+        raise ValueError('Choose an export with its .sha256 file')
+    try:
+        expected = sidecar.read_text(encoding='ascii').strip()
+    except UnicodeError:
+        raise ValueError('Invalid export checksum') from None
+    if len(expected) != 64 or any(c not in '0123456789abcdef' for c in expected):
+        raise ValueError('Invalid export checksum')
+    if not hmac.compare_digest(_digest(path), expected):
+        raise ValueError('Export checksum does not match')
+    return 'Export checksum verified'
+
+
+def export_file(db, ids, include_response, path, checksum=False):
     """Publish a complete JSON array without replacing an existing destination."""
     if path.suffix.lower() != '.json':
         raise ValueError('Choose a new .json file')
@@ -96,8 +134,24 @@ def export_file(db, ids, include_response, path):
                     out.write(',\n')
                 json.dump(row, out, ensure_ascii=False)
             out.write('\n]\n')
+        staged_checksum = Path(folder) / 'runs.json.sha256'
+        if checksum:
+            with open(staged_checksum, 'x', encoding='ascii',
+                      opener=lambda name, flags: os.open(name, flags, 0o600)) as out:
+                out.write(_digest(staged) + '\n')
+        published = False
         try:
             os.link(staged, path)
+            published = True
+            if checksum:
+                os.link(staged_checksum, checksum_path(path))
         except FileExistsError:
-            raise ValueError('Destination exists. Choose a new .json file.') from None
-    return f'Exported {len(ids)} run(s)'
+            if published:
+                _remove_own_link(staged, path)
+            raise ValueError('Destination or checksum exists. Choose a new .json file.') from None
+        except OSError:
+            if published:
+                _remove_own_link(staged, path)
+            raise
+    suffix = ' with SHA-256' if checksum else ''
+    return f'Exported {len(ids)} run(s){suffix}'

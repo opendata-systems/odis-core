@@ -1,4 +1,5 @@
 import io
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -85,6 +86,45 @@ class History(unittest.TestCase):
         self.target.write_text('keep', encoding='utf8')
         self.cli('export', 1, '--include-response', '--output', self.target, code=1)
         self.assertEqual(self.target.read_text('utf8'), 'keep')
+
+    def test_checksum_sidecar_and_offline_verification(self):
+        result = self.cli('export', 5, 1, '--output', self.target, '--checksum')
+        self.assertIn('SHA-256', result)
+        sidecar = Path(str(self.target) + '.sha256')
+        expected = hashlib.sha256(self.target.read_bytes()).hexdigest()
+        self.assertEqual(sidecar.read_text('ascii'), expected + '\n')
+        if os.name == 'posix':
+            self.assertEqual(sidecar.stat().st_mode & 0o077, 0)
+        offline_home = self.home / 'unused-notebook'
+        buf = io.StringIO()
+        with redirect_stdout(buf), redirect_stderr(buf):
+            self.assertEqual(odis.main(['--home', str(offline_home),
+                                        'verify-export', str(self.target)]), 0)
+        self.assertEqual(buf.getvalue().strip(), 'Export checksum verified')
+        self.assertFalse(offline_home.exists())
+        self.target.write_text('changed', encoding='utf8')
+        self.cli('verify-export', self.target, code=1)
+
+    def test_checksum_requires_new_pair_and_output(self):
+        self.cli('export', 1, '--checksum', code=1)
+        sidecar = Path(str(self.target) + '.sha256')
+        sidecar.write_text('keep', encoding='ascii')
+        self.cli('export', 1, '--output', self.target, '--checksum', code=1)
+        self.assertFalse(self.target.exists())
+        self.assertEqual(sidecar.read_text('ascii'), 'keep')
+
+        sidecar.unlink()
+        real_link = os.link
+
+        def fail_sidecar(source, destination):
+            if str(destination).endswith('.sha256'):
+                raise OSError('sidecar failed')
+            return real_link(source, destination)
+
+        with patch('modules.history.os.link', side_effect=fail_sidecar):
+            self.cli('export', 1, '--output', self.target, '--checksum', code=1)
+        self.assertFalse(self.target.exists())
+        self.assertFalse(sidecar.exists())
 
     def test_no_partial_or_invalid_files(self):
         for ids in [(1, 2), (1, 1), tuple(range(1, 102, 2))]:

@@ -11,7 +11,7 @@ import sys
 from modules import REGISTRY, documents, plans, history, coordinator, images
 from modules.ollama import generate
 
-VERSION = '0.11.1'
+VERSION = '0.12.0'
 
 
 def connect(home):
@@ -33,8 +33,11 @@ def run(db, args):
     if args.action == 'clear-responses':
         return history.clear_responses(db, args.ids, args.confirm)
     if args.action == 'export':
+        if args.checksum and args.output is None:
+            raise ValueError('--checksum requires --output')
         if args.output is not None:
-            return history.export_file(db, args.ids, args.include_response, args.output)
+            return history.export_file(db, args.ids, args.include_response, args.output,
+                                       args.checksum)
         return history.records(db, args.ids, args.include_response)
     if args.action == 'plan':
         return plans.create(db, args.task, args.model, args.ids)
@@ -124,6 +127,10 @@ def main(argv=None):
     export.add_argument('--output', type=Path, help='Write to a new .json file instead of stdout')
     export.add_argument('ids', type=int, nargs='+')
     export.add_argument('--include-response', action='store_true')
+    export.add_argument('--checksum', action='store_true',
+                        help='Also create OUTPUT.sha256 without overwriting files')
+    verify = sub.add_parser('verify-export', help='Check a JSON export against its .sha256 file')
+    verify.add_argument('path', type=Path)
     sub.add_parser('list')
     sub.add_parser('audit')
     analyze = sub.add_parser('analyze')
@@ -135,6 +142,13 @@ def main(argv=None):
     ask.add_argument('--model', required=True)
     ask.add_argument('--allow-local', action='store_true')
     args = p.parse_args(argv)
+    if args.action == 'verify-export':
+        try:
+            print(history.verify_export(args.path))
+            return 0
+        except (ValueError, OSError) as exc:
+            print(exc, file=sys.stderr)
+            return 1
     if args.action in ('image-preview', 'vision'):
         try:
             if args.action == 'vision' and args.save_response and not args.record:

@@ -465,3 +465,7 @@ The read-only desktop comparison window can explicitly publish the displayed rep
 ## 0.58.0 · Versioned watch-session formats
 
 New session and comparison exports carry distinct fixed v1 format identifiers so strict offline readers can reject unsupported future or untrusted schemas without guessing. Existing session exports without a format field remain readable and comparable; no database, path, source-log content or model behavior changes.
+
+## 0.58.1 · Verified watch-session inputs
+
+All three comparison commands can explicitly require valid `.sha256` sidecars for both selected session exports. Verification uses the same stable bounded read, rejects missing, linked, malformed, changing or mismatched sidecars before returning deltas or publishing output, and never emits a path or session content.

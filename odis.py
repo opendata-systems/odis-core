@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs, watch)
 from modules.adapters import generate
 
-VERSION = '0.58.0'
+VERSION = '0.58.1'
 
 
 def connect(home):
@@ -161,6 +161,7 @@ def main(argv=None):
         help='Compare two strict content-free watch-session exports')
     watch_compare.add_argument('baseline', type=Path)
     watch_compare.add_argument('current', type=Path)
+    watch_compare.add_argument('--require-checksums', action='store_true')
     watch_export = sub.add_parser(
         'watch-session-compare-export', allow_abbrev=False,
         help='Export a protected comparison bound to both session files')
@@ -170,6 +171,7 @@ def main(argv=None):
     watch_export.add_argument('--checksum', action='store_true')
     watch_export.add_argument('--expect-baseline-sha256')
     watch_export.add_argument('--expect-current-sha256')
+    watch_export.add_argument('--require-checksums', action='store_true')
     watch_check = sub.add_parser(
         'watch-session-compare-check', allow_abbrev=False,
         help='Exit 2 when selected watch-session deltas exceed explicit limits')
@@ -179,6 +181,7 @@ def main(argv=None):
     watch_check.add_argument('--max-alert-polls-increase', type=int)
     watch_check.add_argument('--max-counter-increase', action='append', default=[],
                              metavar='COUNTER=COUNT')
+    watch_check.add_argument('--require-checksums', action='store_true')
     log_summary = sub.add_parser(
         'log-summary', allow_abbrev=False,
         help='Summarize a bounded local log without printing its content')
@@ -608,7 +611,8 @@ def main(argv=None):
             return 1
     if args.action == 'watch-session-compare':
         try:
-            print(watch.compare_sessions(args.baseline, args.current))
+            print(watch.compare_sessions(
+                args.baseline, args.current, args.require_checksums))
             return 0
         except ValueError as exc:
             print(exc, file=sys.stderr)
@@ -617,7 +621,8 @@ def main(argv=None):
         try:
             print(watch.export_session_comparison(
                 args.baseline, args.current, args.output, args.checksum,
-                args.expect_baseline_sha256, args.expect_current_sha256))
+                args.expect_baseline_sha256, args.expect_current_sha256,
+                args.require_checksums))
             return 0
         except ValueError as exc:
             print(exc, file=sys.stderr)
@@ -633,7 +638,8 @@ def main(argv=None):
                 raise ValueError('Choose at least one watch-session increase limit')
             if any(value is not None and value < 0 for value in scalar_limits.values()):
                 raise ValueError('Watch-session increase limits must be non-negative')
-            output = watch.compare_sessions(args.baseline, args.current)
+            output = watch.compare_sessions(
+                args.baseline, args.current, args.require_checksums)
             report = json.loads(output)
             field = logs.KINDS[report['kind']][0] + '_deltas'
             if not set(counter_limits) <= set(report[field]):

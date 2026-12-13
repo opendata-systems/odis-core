@@ -197,7 +197,7 @@ class LogWatch(unittest.TestCase):
         baseline.add({'event': 'started', 'lines': 1,
                       'levels': {'critical': 0, 'error': 1, 'warning': 0,
                                  'info': 0, 'debug': 0, 'unknown': 0}})
-        watch.export_session(baseline, 'polls', baseline_path)
+        watch.export_session(baseline, 'polls', baseline_path, checksum=True)
         current = watch.Session('severity', True, {'error': 0})
         current.add({'event': 'started', 'lines': 2,
                      'levels': {'critical': 0, 'error': 2, 'warning': 0,
@@ -206,7 +206,7 @@ class LogWatch(unittest.TestCase):
                      'levels': {'critical': 0, 'error': 0, 'warning': 1,
                                 'info': 0, 'debug': 0, 'unknown': 0},
                      'exceeded': []})
-        watch.export_session(current, 'alert', current_path)
+        watch.export_session(current, 'alert', current_path, checksum=True)
         output = io.StringIO()
         with redirect_stdout(output), redirect_stderr(output), patch('odis.generate') as model:
             code = odis.main(['--home', str(self.home), 'watch-session-compare',
@@ -225,6 +225,15 @@ class LogWatch(unittest.TestCase):
         self.assertRegex(report['current_sha256'], r'^[0-9a-f]{64}$')
         model.assert_not_called()
         self.assertFalse(self.home.exists())
+        verified = json.loads(watch.compare_sessions(
+            baseline_path, current_path, require_checksums=True))
+        self.assertEqual(verified, report)
+        current_sidecar = Path(str(current_path) + '.sha256')
+        current_sidecar.write_text('0' * 64 + '\n', encoding='ascii')
+        with self.assertRaisesRegex(ValueError, 'checksum does not match'):
+            watch.compare_sessions(
+                baseline_path, current_path, require_checksums=True)
+        current_sidecar.write_text(report['current_sha256'] + '\n', encoding='ascii')
 
         target = self.path.parent / 'comparison.json'
         output = io.StringIO()

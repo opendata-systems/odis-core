@@ -1,8 +1,10 @@
 """Foreground, in-memory polling of one local append-only log."""
 from datetime import datetime, timezone
 import hashlib
+import hmac
 import json
 import os
+from pathlib import Path
 import re
 import stat
 import time
@@ -302,10 +304,46 @@ def _session_report(path):
             os.close(descriptor)
 
 
-def compare_sessions(baseline_path, current_path):
+def _verify_session_checksum(path, digest):
+    """Verify the sidecar without following links or reopening the session export."""
+    descriptor = -1
+    try:
+        descriptor = logs.open_log(Path(str(path) + '.sha256'))
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode) or not 64 <= metadata.st_size <= 65:
+            raise ValueError
+        fingerprint = logs._fingerprint(metadata)
+        with os.fdopen(descriptor, 'rb') as stream:
+            descriptor = -1
+            content = stream.read(66)
+            if (len(content) != metadata.st_size
+                    or logs._fingerprint(os.fstat(stream.fileno())) != fingerprint):
+                raise ValueError
+        expected = content.decode('ascii').strip()
+        if not re.fullmatch(r'[0-9a-f]{64}', expected):
+            raise ValueError
+        if not hmac.compare_digest(digest, expected):
+            raise ValueError('Watch session checksum does not match')
+    except logs.MissingLog:
+        raise ValueError('Choose watch session exports with .sha256 files') from None
+    except (OSError, UnicodeError, RecursionError):
+        raise ValueError('Invalid watch session checksum') from None
+    except ValueError as exc:
+        if str(exc) == 'Watch session checksum does not match':
+            raise
+        raise ValueError('Invalid watch session checksum') from None
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
+
+def compare_sessions(baseline_path, current_path, require_checksums=False):
     """Compare two strict content-free session exports without reading source logs."""
     baseline, baseline_sha256 = _session_report(baseline_path)
     current, current_sha256 = _session_report(current_path)
+    if require_checksums:
+        _verify_session_checksum(baseline_path, baseline_sha256)
+        _verify_session_checksum(current_path, current_sha256)
     if baseline['kind'] != current['kind']:
         raise ValueError('Watch session kinds do not match')
     field, _, _ = logs.KINDS[baseline['kind']]
@@ -337,10 +375,12 @@ def compare_sessions(baseline_path, current_path):
 
 def export_session_comparison(baseline_path, current_path, output, checksum=False,
                               expected_baseline_sha256=None,
-                              expected_current_sha256=None):
+                              expected_current_sha256=None,
+                              require_checksums=False):
     """Publish strict session deltas bound to both reviewed export files."""
     validate_session_output(output, checksum)
-    report = json.loads(compare_sessions(baseline_path, current_path))
+    report = json.loads(compare_sessions(
+        baseline_path, current_path, require_checksums))
     for expected, key, label in (
             (expected_baseline_sha256, 'baseline_sha256', 'Baseline'),
             (expected_current_sha256, 'current_sha256', 'Current')):

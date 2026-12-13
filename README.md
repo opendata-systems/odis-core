@@ -1011,3 +1011,7 @@ The watch-session comparison window can write the displayed report through **Exp
 ## 0.58.0 · Versioned watch-session formats
 
 New session reports contain `"format": "odis-watch-session-v1"`; comparison reports use `"odis-watch-session-comparison-v1"`. Strict readers reject any other declared value so a future schema cannot be mistaken for the current one. Legacy session exports without `format` remain valid inputs, and the change does not touch the database or original logs.
+
+## 0.58.1 · Require verified watch-session inputs
+
+Add `--require-checksums` to `watch-session-compare`, `watch-session-compare-check` or `watch-session-compare-export` to require valid `FILE.json.sha256` sidecars for both selected session exports. Missing, linked, malformed, changing or mismatched sidecars fail before deltas are returned or output is published. Verification remains bounded and local and prints neither selected paths nor session content.

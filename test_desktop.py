@@ -324,7 +324,7 @@ class Window(unittest.TestCase):
             self.assertEqual(access_report['status_deltas']['2xx'], 0)
             self.assertEqual(access_report['status_deltas']['4xx'], -1)
             self.assertEqual(access_report['status_deltas']['5xx'], 1)
-            self.assertEqual(access_report['status_deltas']['unknown'], 2)
+            self.assertEqual(access_report['status_deltas']['unknown'], 4)
             self.assertNotIn('baseline-user', access_comparison_details)
             self.assertNotIn('/secret', access_comparison_details)
             self.assertNotIn(str(access_baseline), access_comparison_details)

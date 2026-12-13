@@ -76,6 +76,28 @@ class LogSummary(unittest.TestCase):
             self.assertIn('line exceeds', output)
             self.assertNotIn(str(oversized), output)
 
+    def test_json_lines_prefer_explicit_string_severity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            path = folder / 'structured.jsonl'
+            content = (
+                b'{"level":"info","message":"ERROR text is not the level"}\n'
+                b'{"severity":"ERR","message":"private-user"}\n'
+                b'{"log":{"level":"warning"},"message":"FATAL quoted text"}\n'
+                b'{"log.level":"trace","message":"private-token"}\n'
+                b'{"level":7,"message":"ERROR lexical fallback"}\n'
+                b'{broken JSON ERROR fallback}\n')
+            path.write_bytes(content)
+            output = self.cli(folder / 'unused', 'log-summary', path)
+            result = json.loads(output)
+            self.assertEqual(result['levels'], {
+                'critical': 0, 'error': 3, 'warning': 1,
+                'info': 1, 'debug': 1, 'unknown': 0,
+            })
+            self.assertNotIn('private-user', output)
+            self.assertNotIn('private-token', output)
+            self.assertNotIn(str(path), output)
+
     def test_limit_and_input_fail_without_disclosing_path(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

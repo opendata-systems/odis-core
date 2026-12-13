@@ -269,3 +269,7 @@ The offline CLI emits the same content-free comparison and exits with status 2 o
 ## 0.36.0 · Large streaming log inspection
 
 All offline log summary, check, comparison and export paths now stream fixed 64 KiB chunks for files up to 1 GiB, with a separate 1 MiB maximum logical line. Counts and first-severity classification remain compatible while memory stays bounded, growing files still respect the explicit byte limit and no content, path, notebook data, network request or model call is introduced.
+
+## 0.37.0 · Structured JSON Lines severity
+
+Valid JSON object lines prefer recognized string values from `level`, `severity`, `log.level` or nested `log.level` before lexical scanning. Common syslog-style names normalize into the existing five levels; unsupported values, malformed JSON and ordinary text retain the prior bounded lexical behavior without emitting or storing any field content.

@@ -593,6 +593,10 @@ The JSON contains the two SHA-256 values, a `changed` flag, and signed deltas fo
 
 All log summary, check, comparison and export commands use the same fixed-memory reader: 64 KiB chunks, at most 1 GiB per file and at most 1 MiB per logical line. Severity tokens split across chunks are classified identically to small files, the SHA-256 covers the exact input bytes, and a file that grows beyond the chosen `--max-bytes` limit is rejected. Existing JSON fields and command semantics are unchanged.
 
+## 0.37.0 · Structured JSON Lines severity
+
+For a valid JSON object line, ODIS first checks string fields `level`, `severity`, `log.level`, then nested `log.level`. Recognized syslog-style names such as `emergency`, `alert`, `crit`, `err`, `warning`, `notice`, `informational` and `trace` normalize into the existing five output levels. An explicit recognized field wins over severity words inside the message. Numeric or unsupported values, malformed JSON and ordinary text fall back to the existing first-standalone-word classifier. No parsed field or message is returned or stored.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

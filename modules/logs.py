@@ -16,7 +16,47 @@ LEVEL_PATTERN = re.compile(
     rb'(?![A-Za-z0-9_])', re.IGNORECASE)
 
 
+def _normalize_level(value):
+    if not isinstance(value, str):
+        return None
+    value = value.strip().lower()
+    if value in ('emerg', 'emergency', 'alert', 'crit', 'critical', 'fatal'):
+        return 'critical'
+    if value in ('err', 'error'):
+        return 'error'
+    if value in ('warn', 'warning'):
+        return 'warning'
+    if value in ('notice', 'info', 'informational'):
+        return 'info'
+    if value in ('debug', 'trace'):
+        return 'debug'
+    return None
+
+
+def _structured_level(line):
+    if not line.lstrip().startswith(b'{'):
+        return None
+    try:
+        record = json.loads(line)
+    except (UnicodeDecodeError, ValueError):
+        return None
+    if not isinstance(record, dict):
+        return None
+    candidates = [record.get('level'), record.get('severity'), record.get('log.level')]
+    nested = record.get('log')
+    if isinstance(nested, dict):
+        candidates.append(nested.get('level'))
+    for candidate in candidates:
+        level = _normalize_level(candidate)
+        if level is not None:
+            return level
+    return None
+
+
 def _level(line):
+    structured = _structured_level(line)
+    if structured is not None:
+        return structured
     match = LEVEL_PATTERN.search(line)
     if match is None:
         return 'unknown'

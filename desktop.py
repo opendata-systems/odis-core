@@ -56,6 +56,9 @@ class HistoryWindow(tk.Toplevel):
         self.include = tk.BooleanVar(self, False)
         ttk.Checkbutton(actions, text='Include saved answers in plaintext',
                         variable=self.include).pack(side='left')
+        self.checksum = tk.BooleanVar(self, False)
+        ttk.Checkbutton(actions, text='Write .sha256 sidecar',
+                        variable=self.checksum).pack(side='left', padx=12)
         self.save = ttk.Button(actions, text='Export selection…', command=self.export)
         self.save.pack(side='right')
         self.clear = ttk.Button(actions, text='Clear answers…', command=self.clear_answers)
@@ -142,6 +145,8 @@ class HistoryWindow(tk.Toplevel):
                                        ', '.join(ids) + '?', parent=self, default='no'):
                 return
             extra.append('--include-response')
+        if self.checksum.get():
+            extra.append('--checksum')
         path = filedialog.asksaveasfilename(parent=self, title='Choose a new file',
                                             defaultextension='.json', filetypes=[('JSON', '*.json')])
         if path:
@@ -167,7 +172,7 @@ class Review:
         bar = ttk.Frame(panel)
         bar.grid(row=0, columnspan=2, sticky='ew', pady=(0, 12))
         for label, callback in [('Import file', self.pick), ('Preview PNG', self.image),
-                                ('Refresh', self.refresh),
+                                ('Verify export…', self.verify_export), ('Refresh', self.refresh),
                                 ('History', self.history)]:
             ttk.Button(bar, text=label, command=callback).pack(side='left', padx=3)
         ttk.Label(bar, text='Local review only · No model requests').pack(side='right')
@@ -230,6 +235,15 @@ class Review:
         path = filedialog.askopenfilename(filetypes=[('Text and Markdown', '*.txt *.md')])
         if path and self.command('import', path) is not None:
             self.refresh()
+
+    def verify_export(self):
+        path = filedialog.askopenfilename(parent=self.output.winfo_toplevel(),
+                                          title='Choose exported JSON',
+                                          filetypes=[('JSON', '*.json')])
+        if path:
+            result = self.command('verify-export', path)
+            if result:
+                self.show(result)
 
     def image(self):
         path = filedialog.askopenfilename(filetypes=[('PNG', '*.png')])

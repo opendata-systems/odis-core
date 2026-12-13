@@ -1,5 +1,5 @@
 # ODIS Core
-**OpenData Intelligence System** · 0.12.0 · [Русский](README.ru.md)
+**OpenData Intelligence System** · 0.12.1 · [Русский](README.ru.md)
 
 A small local notebook for exploring how much context an AI assistant needs. Choose a note, inspect it offline, then decide whether a local model may read it.
 
@@ -197,3 +197,7 @@ python3 odis.py verify-export selected.json
 ```
 
 The second command reads `selected.json.sha256`, streams the JSON bytes and reports only whether they match. It does not open or create the notebook. Both destinations must be new. Keep the files together after copying. The checksum detects changes after export but does not prove who created either file. Response inclusion still requires `--include-response`.
+
+## 0.12.1 · Verify exports in the desktop
+
+In History, enable **Write .sha256 sidecar** before exporting selected runs. Use **Verify export…** in the main window to choose the JSON later. The window reports only success or an error and does not display the export. The answer consent checkbox remains separate and resets after selection changes and export attempts.

@@ -85,3 +85,7 @@ CLI and desktop history can isolate plan or vision runs while keeping ID cursor 
 ## 0.12.0 · Verifiable exports
 
 File exports can opt in to a restricted SHA-256 sidecar. Offline verification streams the JSON without opening the notebook or printing its contents. Existing JSON output and database rows are unchanged. A matching sidecar detects later changes but does not authenticate who created the files.
+
+## 0.12.1 · Desktop export verification
+
+Desktop history can request the same sidecar for selected exports. The main window verifies a chosen JSON and adjacent checksum without displaying the file or requiring a notebook record.

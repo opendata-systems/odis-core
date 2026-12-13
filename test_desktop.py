@@ -76,11 +76,16 @@ class Window(unittest.TestCase):
             history.table.selection_set('1')
             root.update()
             metadata = home / 'metadata.json'
+            history.checksum.set(True)
             with patch('desktop.filedialog.asksaveasfilename', return_value=str(metadata)):
                 history.save.invoke()
             rows = json.loads(metadata.read_text('utf8'))
             self.assertEqual([row['id'] for row in rows], [1])
             self.assertNotIn('response', rows[0])
+            self.assertTrue(Path(str(metadata) + '.sha256').is_file())
+            with patch('desktop.filedialog.askopenfilename', return_value=str(metadata)):
+                view.verify_export()
+            self.assertEqual(view.output.get('1.0', 'end').strip(), 'Export checksum verified')
             history.include.set(True)
             with patch('desktop.messagebox.askyesno', return_value=False), \
                     patch('desktop.filedialog.asksaveasfilename') as dialog:

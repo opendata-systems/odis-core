@@ -11,7 +11,7 @@ import sys
 from modules import REGISTRY, documents, plans, history, coordinator, images
 from modules.ollama import generate
 
-VERSION = '0.12.0'
+VERSION = '0.12.1'
 
 
 def connect(home):

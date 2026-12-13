@@ -38,6 +38,28 @@ class Monitor(unittest.TestCase):
         self.cli('heartbeat', 1)
         self.assertEqual(json.loads(self.cli('assets', '--stale-after', 1))[0]['state'], 'online')
 
+    def test_heartbeat_history_is_stable_and_metadata_only(self):
+        self.cli('asset-add', 'server-1')
+        self.cli('asset-add', 'server-2')
+        self.cli('heartbeat', 1)
+        self.cli('heartbeat', 2)
+        self.cli('heartbeat', 1)
+        self.cli('heartbeat', 1)
+        first = json.loads(self.cli('asset-heartbeats', 1, '--limit', 2))
+        self.assertEqual([row['id'] for row in first], [4, 3])
+        self.assertEqual(set(first[0]), {'id', 'asset', 'received_utc'})
+        self.assertTrue(all(row['asset'] == 1 for row in first))
+        serialized = json.dumps(first)
+        self.assertNotIn('token', serialized)
+        self.assertNotIn('key', serialized)
+        self.cli('heartbeat', 1)
+        second = json.loads(self.cli('asset-heartbeats', 1, '--before', 3, '--limit', 2))
+        self.assertEqual([row['id'] for row in second], [1])
+        self.assertEqual(json.loads(self.cli('asset-heartbeats', 2))[0]['id'], 2)
+        for args in ((99,), (1, '--limit', 0), (1, '--limit', 51),
+                     (1, '--before', 0), (1, '--before', 10 ** 30), (10 ** 30,)):
+            self.cli('asset-heartbeats', *args, code=1)
+
     @patch('odis.generate')
     def test_validation_and_no_model_requests(self, generate):
         for name in ('', ' leading', 'trailing ', 'line\nbreak', 'x' * 129):

@@ -12,6 +12,7 @@ from modules import history, monitor
 
 
 HEARTBEAT_PATH = re.compile(r'/v1/assets/([1-9][0-9]*)/heartbeat')
+HEARTBEAT_HISTORY_PATH = re.compile(r'/v1/assets/([1-9][0-9]*)/heartbeats')
 
 
 def validate_token(token):
@@ -71,6 +72,22 @@ def _assets(database, query):
     with closing(sqlite3.connect(uri, uri=True)) as db:
         assets = json.loads(monitor.assets(db, stale_after))
     return {'assets': assets, 'stale_after': stale_after}
+
+
+def _heartbeat_history(database, asset_id, query):
+    values = parse_qs(query, keep_blank_values=True)
+    if set(values) - {'limit', 'before'} or any(len(items) != 1 for items in values.values()):
+        raise ValueError('Invalid heartbeat history query')
+    try:
+        limit = int(values.get('limit', ['25'])[0])
+        before_value = values.get('before', [None])[0]
+        before = None if before_value is None else int(before_value)
+    except (TypeError, ValueError):
+        raise ValueError('Invalid heartbeat history query') from None
+    uri = database.resolve().as_uri() + '?mode=ro'
+    with closing(sqlite3.connect(uri, uri=True)) as db:
+        events = json.loads(monitor.heartbeat_history(db, asset_id, before, limit))
+    return {'heartbeats': events, 'next_before': events[-1]['id'] if events else None}
 
 
 def _collector_token(headers):
@@ -147,10 +164,12 @@ def make_server(database, port, token, version):
         def do_GET(self):
             request = urlsplit(self.path)
             path = request.path
+            heartbeat_history = HEARTBEAT_HISTORY_PATH.fullmatch(path)
             if path == '/health':
                 self.reply(200, {'status': 'ok', 'version': version})
                 return
-            if path not in ('/v1/status', '/v1/history', '/v1/assets'):
+            if path not in ('/v1/status', '/v1/history', '/v1/assets') \
+                    and heartbeat_history is None:
                 self.reply(404, {'error': 'not_found'})
                 return
             if not self.authorized():
@@ -161,8 +180,16 @@ def make_server(database, port, token, version):
                     body = _status(database, version)
                 elif path == '/v1/history':
                     body = _history(database, request.query)
-                else:
+                elif path == '/v1/assets':
                     body = _assets(database, request.query)
+                else:
+                    raw_asset_id = heartbeat_history.group(1)
+                    if len(raw_asset_id) > 19:
+                        raise ValueError('Invalid asset ID')
+                    asset_id = int(raw_asset_id)
+                    if asset_id > 9223372036854775807:
+                        raise ValueError('Invalid asset ID')
+                    body = _heartbeat_history(database, asset_id, request.query)
                 self.reply(200, body)
             except ValueError:
                 self.reply(400, {'error': 'invalid_query'})

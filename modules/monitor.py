@@ -64,6 +64,24 @@ def heartbeat(db, asset_id):
     return json.dumps({'asset': asset_id, 'received_utc': received})
 
 
+def heartbeat_history(db, asset_id, before=None, limit=50):
+    """Return a stable metadata-only page of one asset's heartbeat events."""
+    if not 1 <= asset_id <= 9223372036854775807:
+        raise ValueError('Asset not found')
+    if not 1 <= limit <= 50:
+        raise ValueError('Heartbeat history limit must be 1–50')
+    if before is not None and not 1 <= before <= 9223372036854775807:
+        raise ValueError('Heartbeat history cursor must be positive')
+    if not db.execute('SELECT 1 FROM assets WHERE id=?', (asset_id,)).fetchone():
+        raise ValueError('Asset not found')
+    rows = db.execute('''SELECT id,asset_id,received_utc FROM heartbeats
+                         WHERE asset_id=? AND (? IS NULL OR id < ?)
+                         ORDER BY id DESC LIMIT ?''',
+                      (asset_id, before, before, limit))
+    result = [dict(zip(('id', 'asset', 'received_utc'), row)) for row in rows]
+    return json.dumps(result, ensure_ascii=False, indent=2)
+
+
 def authenticated_heartbeat(db, asset_id, token, idempotency_key):
     """Record one authenticated heartbeat, or return its prior receipt."""
     token_hash = hashlib.sha256(token.encode('ascii')).hexdigest()

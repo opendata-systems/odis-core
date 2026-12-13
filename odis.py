@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor)
 from modules.adapters import generate
 
-VERSION = '0.18.1'
+VERSION = '0.19.0'
 
 
 def connect(home):
@@ -34,6 +34,8 @@ def run(db, args):
         return monitor.add(db, args.name)
     if args.action == 'heartbeat':
         return monitor.heartbeat(db, args.id)
+    if args.action == 'asset-heartbeats':
+        return monitor.heartbeat_history(db, args.id, args.before, args.limit)
     if args.action == 'agent-enroll':
         return monitor.enroll(db, args.id, args.output)
     if args.action == 'assets':
@@ -106,6 +108,13 @@ def main(argv=None):
     agent.add_argument('--port', type=int, default=8765)
     sub.add_parser('asset-add', help='Register a local monitoring target').add_argument('name')
     sub.add_parser('heartbeat', help='Record a heartbeat for one asset').add_argument('id', type=int)
+    heartbeat_history = sub.add_parser('asset-heartbeats', allow_abbrev=False,
+                                       help='Page through one asset heartbeat history')
+    heartbeat_history.add_argument('id', type=int)
+    heartbeat_history.add_argument('--before', type=int,
+                                   help='Only heartbeat IDs below this value')
+    heartbeat_history.add_argument('--limit', type=int, default=50,
+                                   help='Page size (1–50)')
     enroll = sub.add_parser('agent-enroll', allow_abbrev=False,
                             help='Rotate and write a local collector credential')
     enroll.add_argument('id', type=int)

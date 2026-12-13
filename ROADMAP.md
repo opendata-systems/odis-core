@@ -141,3 +141,7 @@ The CLI writes the current derived asset state and explicit stale threshold to a
 ## 0.18.1 · Desktop asset snapshot export
 
 The asset window exports the full reviewed snapshot through the same protected CLI path, with an optional SHA-256 sidecar. Export requires the current stale threshold to match the last successful refresh, so a changed threshold cannot silently disagree with the reviewed table. State filters remain display-only and never narrow the exported registry.
+
+## 0.19.0 · Asset heartbeat history
+
+CLI and authenticated loopback clients can page through one asset's heartbeat event metadata with a stable exclusive ID cursor and a 1–50 limit. Results contain only event ID, asset ID and received UTC time—never collector tokens, token hashes or idempotency receipts. Reads do not change the additive database schema or require a model.

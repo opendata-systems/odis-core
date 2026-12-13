@@ -341,3 +341,16 @@ The snapshot records the explicit threshold plus asset IDs, names, latest heartb
 ## 0.18.1 · Desktop asset snapshot export
 
 In the **Assets** window, choose whether to write a `.sha256` sidecar and select **Export full snapshot…**. The current threshold must match the last successful refresh; after changing it, refresh and review the table before exporting. The export always contains the full registry, even when the window is filtered to one state, and uses the same protected, no-overwrite CLI path described above. The main-window **Verify export…** action verifies its sidecar offline.
+
+## 0.19.0 · Asset heartbeat history
+
+Inspect one asset's newest heartbeat events without exposing collector credentials or receipt hashes:
+
+```sh
+python3 odis.py asset-heartbeats 1 --limit 25
+python3 odis.py asset-heartbeats 1 --before 100 --limit 25
+curl -H "Authorization: Bearer $ODIS_API_TOKEN" \
+  "http://127.0.0.1:8765/v1/assets/1/heartbeats?limit=25&before=100"
+```
+
+Both CLI and authenticated loopback API return only event ID, asset ID and received UTC time. `before` is an exclusive event-ID cursor, so paging remains stable when a newer heartbeat arrives. Limits are 1–50, unknown assets and malformed or duplicate query parameters are rejected, and the API remains read-only. Names, tokens, token hashes and idempotency receipts are not returned.

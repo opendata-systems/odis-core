@@ -911,3 +911,14 @@ python3 odis.py log-compare-check ./baseline.log ./current.log
 ```
 
 The command prints the same content-free comparison and exits `2` when the `critical` or `error` delta is positive, `0` when neither increased, and `1` for invalid input or a runtime error. Existing baseline errors alone do not trigger attention, and decreases remain successful. No scheduler, notebook, network request or model call is created; the result is a lexical regression signal that requires operator review.
+
+## 0.52.0 · Watch one local log
+
+```sh
+python3 odis.py log-watch ./server.log
+python3 odis.py log-watch ./access.log --kind access --from-start --interval 5 --polls 12
+```
+
+Follow one uncompressed regular file in the foreground. Choose `severity` (default), `access`, `auth` or `firewall`. Each JSON line reports counts for that poll only. The first poll is immediate, then polls are 2 seconds apart by default (1–3600). Stop with Ctrl+C or set a positive poll count including the first poll. No scheduler, notebook, model or network is involved.
+
+By default, existing data including a partial last line is skipped. Use `--from-start` to include it. Only newline-terminated lines count. Each poll reads up to 4 MiB of log data, with a 1 MiB line limit. `backlog_bytes` shows unread bytes at the sampled size. A new file identity (`replaced`), shrink or changed 64-byte tail at the cursor (`reset`) restarts at byte zero and drops pending fragments. Fast rotations or same-tail rewrites can escape detection. Missing or unreadable files stop the command. The cursor lives only in memory.

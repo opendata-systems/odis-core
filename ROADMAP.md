@@ -405,3 +405,7 @@ The fixed OpenAI-compatible transport accepts exactly one nonempty text choice o
 ## 0.51.3 · Reliable local log input
 
 Invalid numeric journald priorities fall back to message classification. All four summaries handle excessive JSON nesting and malformed Unicode. Corrupt deflate data fails with a fixed message. The compressed digest pass enforces its byte limit even when the source grows.
+
+## 0.52.0 · Foreground log monitoring
+
+The local log-watch CLI streams per-poll counts for severity, HTTP, authentication or UFW. It follows completed new lines by default, bounds reads and handles detected rotation without joining fragments. Live model verification remains pending before tagging.

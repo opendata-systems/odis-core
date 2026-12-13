@@ -1,0 +1,99 @@
+"""Foreground, in-memory polling of one local append-only log."""
+import os
+import stat
+import time
+
+from modules import logs
+
+
+BATCH_BYTES = 4 * 1024 * 1024
+ANCHOR_BYTES = 64
+
+
+def _anchor(stream, offset):
+    size = min(ANCHOR_BYTES, offset)
+    stream.seek(offset - size)
+    return stream.read(size)
+
+
+class Watch:
+    def __init__(self, path, kind='severity', from_start=False):
+        self.path = path
+        self.field, self.labels, self.classify = logs.KINDS[kind]
+        self.identity = None
+        self.offset = 0
+        self.anchor = b''
+        self.pending = b''
+        self.skip_partial = False
+        self.from_start = from_start
+
+    def poll(self):
+        try:
+            with os.fdopen(logs.open_log(self.path), 'rb', buffering=0) as stream:
+                return self._read(stream)
+        except OSError:
+            raise ValueError('Cannot read log file') from None
+
+    def _read(self, stream):
+        metadata = os.fstat(stream.fileno())
+        if not stat.S_ISREG(metadata.st_mode):
+            raise ValueError('Log input must be a regular file')
+        if stream.read(2) == b'\x1f\x8b':
+            raise ValueError('Watch requires an uncompressed log')
+        identity = (metadata.st_dev, metadata.st_ino)
+        size = metadata.st_size
+        event = 'update'
+        if self.identity is None:
+            event = 'started'
+            if not self.from_start:
+                self.offset = size
+                self.anchor = _anchor(stream, size)
+                self.skip_partial = bool(size and not self.anchor.endswith(b'\n'))
+        elif identity != self.identity:
+            event = 'replaced'
+        elif size < self.offset or _anchor(stream, self.offset) != self.anchor:
+            event = 'reset'
+        if event in ('reset', 'replaced'):
+            self.offset = 0
+            self.pending = b''
+            self.skip_partial = False
+            self.anchor = b''
+        self.identity = identity
+        stream.seek(self.offset)
+        target = min(size, self.offset + BATCH_BYTES)
+        counts = dict.fromkeys(self.labels, 0)
+        lines = 0
+        while self.offset < target:
+            chunk = stream.read(min(logs.CHUNK_BYTES, target - self.offset))
+            if not chunk:
+                raise ValueError('Log changed during watch read')
+            self.offset += len(chunk)
+            self.anchor = (self.anchor + chunk)[-ANCHOR_BYTES:]
+            if self.skip_partial:
+                _, newline, chunk = chunk.partition(b'\n')
+                self.skip_partial = not newline
+            parts = (self.pending + chunk).split(b'\n')
+            if any(len(part) > logs.MAX_LINE_BYTES for part in parts):
+                raise ValueError(f'Log line exceeds the {logs.MAX_LINE_BYTES}-byte limit')
+            self.pending = parts.pop()
+            lines += len(parts)
+            for line in parts:
+                if line.strip():
+                    counts[self.classify(line)] += 1
+        if _anchor(stream, self.offset) != self.anchor:
+            raise ValueError('Log changed during watch read')
+        return {'event': event, 'lines': lines, self.field: counts,
+                'backlog_bytes': size - self.offset}
+
+
+def reports(path, kind, from_start, interval, polls):
+    if not 1 <= interval <= 3600 or (polls is not None and polls < 1):
+        raise ValueError('Use an interval of 1–3600 seconds and a positive poll count')
+    source = Watch(path, kind, from_start)
+    while True:
+        yield source.poll()
+        if polls is not None:
+            polls -= 1
+            if not polls:
+                return
+        time.sleep(interval)

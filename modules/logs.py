@@ -142,17 +142,22 @@ def _fingerprint(metadata):
     return (metadata.st_dev, metadata.st_ino, metadata.st_size, modified_ns)
 
 
-def _scan(path, max_bytes, consume):
-    """Stream stable non-empty lines into a content-free counter callback."""
-    if not 1 <= max_bytes <= MAX_BYTES:
-        raise ValueError(f'Log byte limit must be 1–{MAX_BYTES}')
+def open_log(path):
+    """Open a local source without blocking on a FIFO or following a final symlink."""
     flags = os.O_RDONLY | getattr(os, 'O_NONBLOCK', 0)
     if hasattr(os, 'O_NOFOLLOW'):
         flags |= os.O_NOFOLLOW
     try:
-        descriptor = os.open(Path(path), flags)
+        return os.open(Path(path), flags)
     except OSError:
         raise ValueError('Cannot read log file') from None
+
+
+def _scan(path, max_bytes, consume):
+    """Stream stable non-empty lines into a content-free counter callback."""
+    if not 1 <= max_bytes <= MAX_BYTES:
+        raise ValueError(f'Log byte limit must be 1–{MAX_BYTES}')
+    descriptor = open_log(path)
     digest = hashlib.sha256()
     total = 0
     decoded_total = 0
@@ -237,14 +242,7 @@ def _scan(path, max_bytes, consume):
 
 def summarize(path, max_bytes=MAX_BYTES):
     """Return content-free severity counts with fixed-memory reading."""
-    counts = {name: 0 for name in
-              ('critical', 'error', 'warning', 'info', 'debug', 'unknown')}
-
-    def consume(line):
-        counts[_level(line)] += 1
-
-    result = _scan(path, max_bytes, consume)
-    return json.dumps({**result, 'levels': counts}, indent=2)
+    return _summary(path, max_bytes, 'severity')
 
 
 def _status_code(line):
@@ -272,14 +270,12 @@ def _status_code(line):
 
 def access_summary(path, max_bytes=MAX_BYTES):
     """Return only HTTP response-class counts from bounded access logs."""
-    counts = {name: 0 for name in ('1xx', '2xx', '3xx', '4xx', '5xx', 'unknown')}
+    return _summary(path, max_bytes, 'access')
 
-    def consume(line):
-        code = _status_code(line)
-        counts[f'{code // 100}xx' if code is not None else 'unknown'] += 1
 
-    result = _scan(path, max_bytes, consume)
-    return json.dumps({**result, 'statuses': counts}, indent=2)
+def _status_class(line):
+    code = _status_code(line)
+    return f'{code // 100}xx' if code is not None else 'unknown'
 
 
 def _auth_event(line):
@@ -295,14 +291,7 @@ def _auth_event(line):
 
 def auth_summary(path, max_bytes=MAX_BYTES):
     """Return only coarse authentication-event counts from bounded logs."""
-    counts = {name: 0 for name in
-              ('accepted', 'failed', 'invalid_user', 'unknown')}
-
-    def consume(line):
-        counts[_auth_event(line)] += 1
-
-    result = _scan(path, max_bytes, consume)
-    return json.dumps({**result, 'authentication': counts}, indent=2)
+    return _summary(path, max_bytes, 'auth')
 
 
 def _structured_message(line):
@@ -314,16 +303,31 @@ def _structured_message(line):
 
 def firewall_summary(path, max_bytes=MAX_BYTES):
     """Return only coarse UFW action counts from bounded firewall logs."""
-    counts = {name: 0 for name in
-              ('allow', 'block', 'reject', 'audit', 'unknown')}
+    return _summary(path, max_bytes, 'firewall')
+
+
+def _firewall_action(line):
+    match = UFW_ACTION_PATTERN.search(_structured_message(line))
+    return match.group(1).decode('ascii').lower() if match else 'unknown'
+
+
+KINDS = {
+    'severity': ('levels', ('critical', 'error', 'warning', 'info', 'debug', 'unknown'), _level),
+    'access': ('statuses', ('1xx', '2xx', '3xx', '4xx', '5xx', 'unknown'), _status_class),
+    'auth': ('authentication', ('accepted', 'failed', 'invalid_user', 'unknown'), _auth_event),
+    'firewall': ('firewall', ('allow', 'block', 'reject', 'audit', 'unknown'), _firewall_action),
+}
+
+
+def _summary(path, max_bytes, kind):
+    field, labels, classify = KINDS[kind]
+    counts = dict.fromkeys(labels, 0)
 
     def consume(line):
-        match = UFW_ACTION_PATTERN.search(_structured_message(line))
-        action = match.group(1).decode('ascii').lower() if match else 'unknown'
-        counts[action] += 1
+        counts[classify(line)] += 1
 
     result = _scan(path, max_bytes, consume)
-    return json.dumps({**result, 'firewall': counts}, indent=2)
+    return json.dumps({**result, field: counts}, indent=2)
 
 
 def compare_firewall(baseline_path, current_path, max_bytes=MAX_BYTES):

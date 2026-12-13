@@ -1,0 +1,114 @@
+from contextlib import redirect_stderr, redirect_stdout
+import gzip
+import io
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import odis
+from modules import logs, watch
+
+
+class LogWatch(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / 'private.log'
+        self.home = self.path.parent / 'unused'
+        self.path.touch()
+
+    def append(self, data):
+        with self.path.open('ab') as stream:
+            stream.write(data)
+
+    def cli(self, *flags, code=0):
+        output = io.StringIO()
+        with redirect_stdout(output), redirect_stderr(output), patch('odis.generate') as model:
+            actual = odis.main(['--home', str(self.home), 'log-watch', str(self.path),
+                                '--polls', '1', *flags])
+        self.assertEqual(actual, code, output.getvalue())
+        model.assert_not_called()
+        self.assertFalse(self.home.exists())
+        self.assertNotIn('private', output.getvalue())
+        return output.getvalue()
+
+    def test_default_skips_existing_and_finishes_new_lines_once(self):
+        self.append(b'ERROR old\nFAT')
+        source = watch.Watch(self.path)
+        first = source.poll()
+        self.assertEqual(first['event'], 'started')
+        self.assertEqual(first['lines'], 0)
+        self.append(b'AL old\nER')
+        self.assertEqual(source.poll()['lines'], 0)
+        self.append(b'ROR new\r\n\nINFO next\n')
+        report = source.poll()
+        self.assertEqual(report['lines'], 3)
+        self.assertEqual(report['levels']['error'], 1)
+        self.assertEqual(report['levels']['info'], 1)
+        self.assertEqual(source.poll()['lines'], 0)
+
+    def test_rotation_and_truncate_regrow_discard_partial(self):
+        source = watch.Watch(self.path)
+        source.poll()
+        self.append(b'FAT')
+        source.poll()
+        self.path.rename(self.path.with_suffix('.old'))
+        self.path.write_bytes(b'AL\nINFO\nERR')
+        report = source.poll()
+        self.assertEqual(report['event'], 'replaced')
+        self.assertEqual(report['levels']['unknown'], 1)
+        self.path.write_bytes(b'OR\nWARNING longer\n')
+        report = source.poll()
+        self.assertEqual(report['event'], 'reset')
+        self.assertEqual(report['levels']['error'], 0)
+        self.assertEqual(report['levels']['warning'], 1)
+        self.path.write_bytes(b'')
+        self.assertEqual(source.poll()['event'], 'reset')
+
+    def test_bounded_backlog_and_line_length(self):
+        self.append(b'ERROR\nINFO\n')
+        source = watch.Watch(self.path, from_start=True)
+        with patch.object(watch, 'BATCH_BYTES', 4):
+            reports = [source.poll() for _ in range(3)]
+        self.assertEqual([r['backlog_bytes'] for r in reports], [7, 3, 0])
+        self.assertEqual([r['lines'] for r in reports], [0, 1, 1])
+        self.append(b'x' * (logs.MAX_LINE_BYTES + 1))
+        with self.assertRaisesRegex(ValueError, 'line exceeds'):
+            source.poll()
+
+    def test_all_kinds_match_offline_counts(self):
+        self.append(b'{"PRIORITY":3,"MESSAGE":"private"}\n{"status":503}\n'
+                    b'Failed password for private\n[UFW BLOCK] private\n')
+        for kind, summary in [('severity', logs.summarize), ('access', logs.access_summary),
+                              ('auth', logs.auth_summary), ('firewall', logs.firewall_summary)]:
+            with self.subTest(kind=kind):
+                report = json.loads(self.cli('--kind', kind, '--from-start'))
+                field = logs.KINDS[kind][0]
+                self.assertEqual(report[field], json.loads(summary(self.path))[field])
+                self.assertEqual(report['lines'], 4)
+
+    def test_foreground_polling_and_interrupt(self):
+        with patch('modules.watch.time.sleep', side_effect=lambda _: self.append(b'ERROR\n')) as wait:
+            rows = self.cli('--polls', '2', '--interval', '3').splitlines()
+        wait.assert_called_once_with(3)
+        self.assertEqual([json.loads(x)['levels']['error'] for x in rows], [0, 1])
+        with patch('modules.watch.time.sleep', side_effect=KeyboardInterrupt):
+            self.cli('--polls', '2', code=130)
+
+    def test_reject_invalid_sources_and_options(self):
+        for option, value in [('--interval', '0'), ('--interval', '3601'), ('--polls', '0')]:
+            self.cli(option, value, code=1)
+        self.path.write_bytes(gzip.compress(b'private\n'))
+        self.assertIn('uncompressed', self.cli(code=1))
+        self.path.unlink()
+        self.assertIn('Cannot read', self.cli(code=1))
+        if hasattr(os, 'O_NOFOLLOW'):
+            self.path.symlink_to(Path(__file__).resolve())
+            self.assertIn('Cannot read', self.cli(code=1))
+            self.path.unlink()
+        if hasattr(os, 'mkfifo') and hasattr(os, 'O_NONBLOCK'):
+            os.mkfifo(self.path)
+            self.assertIn('regular file', self.cli(code=1))

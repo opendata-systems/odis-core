@@ -9,10 +9,10 @@ import sqlite3
 import sys
 
 from modules import (REGISTRY, documents, plans, history, coordinator, images, adapters, api,
-                     collector, monitor, logs)
+                     collector, monitor, logs, watch)
 from modules.adapters import generate
 
-VERSION = '0.51.3'
+VERSION = '0.52.0'
 
 
 def connect(home):
@@ -140,6 +140,14 @@ def main(argv=None):
                            help='Send one heartbeat to the same-host API')
     agent.add_argument('credential', type=Path)
     agent.add_argument('--port', type=int, default=8765)
+    log_watch = sub.add_parser(
+        'log-watch', allow_abbrev=False,
+        help='Follow new lines in one local plain log and print counts as JSON Lines')
+    log_watch.add_argument('path', type=Path)
+    log_watch.add_argument('--kind', choices=tuple(logs.KINDS), default='severity')
+    log_watch.add_argument('--from-start', action='store_true', help='Include existing lines')
+    log_watch.add_argument('--interval', type=int, default=2, metavar='SECONDS')
+    log_watch.add_argument('--polls', type=int, help='Stop after this many polls')
     log_summary = sub.add_parser(
         'log-summary', allow_abbrev=False,
         help='Summarize a bounded local log without printing its content')
@@ -523,6 +531,17 @@ def main(argv=None):
         try:
             print(collector.heartbeat(args.credential, args.port))
             return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'log-watch':
+        try:
+            for report in watch.reports(args.path, args.kind, args.from_start,
+                                        args.interval, args.polls):
+                print(json.dumps(report), flush=True)
+            return 0
+        except KeyboardInterrupt:
+            return 130
         except ValueError as exc:
             print(exc, file=sys.stderr)
             return 1

@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.39.2'
+VERSION = '0.40.0'
 
 
 def connect(home):
@@ -142,6 +142,14 @@ def main(argv=None):
     access_log_summary.add_argument('path', type=Path)
     access_log_summary.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
                                     metavar='BYTES')
+    access_log_check = sub.add_parser(
+        'access-log-check', allow_abbrev=False,
+        help='Exit 2 when HTTP error-class counts exceed explicit limits')
+    access_log_check.add_argument('path', type=Path)
+    access_log_check.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
+                                  metavar='BYTES')
+    access_log_check.add_argument('--max-5xx', type=int, default=0, metavar='COUNT')
+    access_log_check.add_argument('--max-4xx', type=int, metavar='COUNT')
     access_log_export = sub.add_parser(
         'access-log-summary-export', allow_abbrev=False,
         help='Write a protected content-free HTTP access summary JSON')
@@ -354,6 +362,20 @@ def main(argv=None):
         try:
             print(logs.access_summary(args.path, args.max_bytes))
             return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'access-log-check':
+        try:
+            if args.max_5xx < 0 or (args.max_4xx is not None and args.max_4xx < 0):
+                raise ValueError('HTTP status thresholds must be non-negative')
+            output = logs.access_summary(args.path, args.max_bytes)
+            print(output)
+            statuses = json.loads(output)['statuses']
+            attention = statuses['5xx'] > args.max_5xx
+            if args.max_4xx is not None:
+                attention = attention or statuses['4xx'] > args.max_4xx
+            return 2 if attention else 0
         except ValueError as exc:
             print(exc, file=sys.stderr)
             return 1

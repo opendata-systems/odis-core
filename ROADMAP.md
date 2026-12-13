@@ -293,3 +293,7 @@ The CLI writes content-free HTTP status-class counts to a new mode-0600 JSON fil
 ## 0.39.2 · Desktop HTTP access summary review
 
 The local log-summary window explicitly opens a separate HTTP status-class view for the same reviewed source. Protected export is bound to its displayed digest and is refused if the log changes, with optional checksum output and no address, identity, request, URL, background read or model call.
+
+## 0.40.0 · Machine-readable HTTP access check
+
+The offline CLI emits the same content-free HTTP access summary and exits with status 2 when `5xx` exceeds its explicit non-negative limit or, when selected, `4xx` exceeds a separate limit. Status 0 means both limits pass and 1 means invalid input or runtime failure; no scheduler, notebook, request data or incident verdict is created.

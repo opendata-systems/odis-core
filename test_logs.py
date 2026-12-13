@@ -180,6 +180,31 @@ class LogSummary(unittest.TestCase):
             self.assertIn('exceeds', output)
             self.assertNotIn(str(path), output)
 
+    def test_access_log_check_uses_explicit_error_class_limits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            home = folder / 'unused'
+            path = folder / 'private-access.log'
+            path.write_bytes(
+                b'host - private-user [date] "GET /missing HTTP/1.1" 404 0\n')
+            result = json.loads(self.cli(home, 'access-log-check', path))
+            self.assertEqual(result['statuses']['4xx'], 1)
+            self.assertEqual(result['statuses']['5xx'], 0)
+            output = self.cli(home, 'access-log-check', path,
+                              '--max-4xx', 0, code=2)
+            self.assertNotIn('private-user', output)
+            self.assertNotIn('/missing', output)
+            path.write_bytes(
+                b'host - - [date] "GET /private HTTP/1.1" 500 0\n')
+            self.cli(home, 'access-log-check', path, code=2)
+            within = json.loads(self.cli(home, 'access-log-check', path, '--max-5xx', 1))
+            self.assertEqual(within['statuses']['5xx'], 1)
+            output = self.cli(home, 'access-log-check', path,
+                              '--max-5xx', -1, code=1)
+            self.assertEqual(output, 'HTTP status thresholds must be non-negative\n')
+            self.assertNotIn(str(path), output)
+            self.assertFalse(home.exists())
+
     def test_access_summary_export_is_protected_and_digest_bound(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

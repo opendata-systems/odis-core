@@ -631,6 +631,17 @@ The export contains only the content-free summary. It uses mode `0600` on POSIX,
 
 After choosing **Log summary…**, select **HTTP status summary…** to inspect the same source in a separate content-free window. Only file metadata, SHA-256 and status-class counts are displayed. **Export reviewed access summary…** uses the protected no-overwrite path and binds the report to the displayed source digest; changing the file blocks export. No address, identity, request, URL or user-agent text is shown.
 
+## 0.40.0 · Machine-readable HTTP access check
+
+Apply explicit response-class limits in a local supervisor or CI check:
+
+```sh
+python3 odis.py access-log-check ./synthetic-access.log
+python3 odis.py access-log-check ./synthetic-access.log --max-5xx 2 --max-4xx 100
+```
+
+The default allows no `5xx` and does not limit `4xx`. The command prints the same content-free summary and exits `2` when a configured count is exceeded, `0` when limits pass, and `1` for invalid input or a runtime error. Limits must be non-negative. No scheduler or notebook is created, and a threshold breach remains an operational review signal rather than proof of malicious activity.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

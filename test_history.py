@@ -52,6 +52,7 @@ class History(unittest.TestCase):
             odis.history.initialize(db)
             row = json.loads(odis.history.records(db))[0]
         self.assertEqual(row['kind'], 'plan')
+        self.assertEqual(row['adapter'], 'ollama')
         self.assertEqual(row['plan_id'], 7)
 
     def test_page_bounds(self):

@@ -37,7 +37,7 @@ class Transport(unittest.TestCase):
 
             try:
                 with patch('modules.ollama.http.client.HTTPConnection', side_effect=local):
-                    return odis.generate('test', 'Пример', image=image)
+                    return odis.generate('ollama', 'test', 'Пример', image=image)
             finally:
                 worker.join(3)
                 expected = {'model': 'test', 'prompt': 'Пример', 'stream': False}
@@ -72,7 +72,7 @@ class LiveOllama(unittest.TestCase):
         model = os.getenv('ODIS_TEST_LOCAL_MODEL')
         if not model:
             self.skipTest('Set ODIS_TEST_LOCAL_MODEL to opt in to local inference')
-        reply = odis.generate(model, 'Reply with the word ODIS.')
+        reply = odis.generate('ollama', model, 'Reply with the word ODIS.')
         self.assertTrue(reply.strip(), 'Empty model reply')
 
     def test_installed_vision_model(self):
@@ -82,5 +82,5 @@ class LiveOllama(unittest.TestCase):
         if not model:
             self.skipTest('Set ODIS_TEST_LOCAL_VISION_MODEL to opt in to vision inference')
         sample = png(width=64, height=64, rows=(b'\0' + b'\xff\0\0' * 64) * 64)
-        reply = odis.generate(model, 'Name the dominant color.', image=sample)
+        reply = odis.generate('ollama', model, 'Name the dominant color.', image=sample)
         self.assertTrue(reply.strip(), 'Empty vision model reply')

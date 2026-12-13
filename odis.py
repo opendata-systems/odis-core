@@ -8,10 +8,10 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from modules import REGISTRY, documents, plans, history, coordinator, images
-from modules.ollama import generate
+from modules import REGISTRY, documents, plans, history, coordinator, images, adapters
+from modules.adapters import generate
 
-VERSION = '0.12.1'
+VERSION = '0.13.0'
 
 
 def connect(home):
@@ -40,10 +40,12 @@ def run(db, args):
                                        args.checksum)
         return history.records(db, args.ids, args.include_response)
     if args.action == 'plan':
-        return plans.create(db, args.task, args.model, args.ids)
+        return plans.create(db, args.task, args.model, args.ids, args.adapter)
     if args.action == 'plans':
-        rows = db.execute('SELECT id,created,task,note_ids FROM plans ORDER BY id DESC LIMIT 50')
-        return '\n'.join(f'{i}  {ts}  {task}  {ids}' for i, ts, task, ids in rows)
+        rows = db.execute('''SELECT id,created,adapter,task,note_ids
+                             FROM plans ORDER BY id DESC LIMIT 50''')
+        return '\n'.join(f'{i}  {ts}  {adapter}  {task}  {ids}'
+                         for i, ts, adapter, task, ids in rows)
     if args.action == 'preview':
         return plans.preview(args.id, *plans.load(db, args.id))
     if args.action in ('run', 'sequence'):
@@ -75,7 +77,8 @@ def run(db, args):
         raise ValueError('Note not found')
     if args.action == 'analyze':
         return REGISTRY[args.module](row[0])
-    return generate(args.model, f'Question: {args.question}\nNote for reference:\n{row[0]}')
+    return generate(args.adapter, args.model,
+                    f'Question: {args.question}\nNote for reference:\n{row[0]}')
 
 
 def main(argv=None):
@@ -104,9 +107,10 @@ def main(argv=None):
     plan.add_argument('task', choices=sorted(plans.TASKS))
     plan.add_argument('ids', type=int, nargs='+')
     plan.add_argument('--model', required=True)
+    plan.add_argument('--adapter', choices=adapters.NAMES, default='ollama')
     sub.add_parser('plans')
     sub.add_parser('preview').add_argument('id', type=int)
-    execute = sub.add_parser('run', help='Send a reviewed plan to local Ollama')
+    execute = sub.add_parser('run', help='Send a reviewed plan to its local adapter')
     execute.add_argument('id', type=int)
     execute.add_argument('--approve', help='Full SHA-256 from preview')
     sequence = sub.add_parser('sequence', help='Review and approve plans one at a time')
@@ -140,6 +144,7 @@ def main(argv=None):
     ask.add_argument('id', type=int)
     ask.add_argument('question')
     ask.add_argument('--model', required=True)
+    ask.add_argument('--adapter', choices=adapters.NAMES, default='ollama')
     ask.add_argument('--allow-local', action='store_true')
     args = p.parse_args(argv)
     if args.action == 'verify-export':
@@ -168,7 +173,7 @@ def main(argv=None):
                 if args.allow_local or args.approve is not None:
                     if not args.allow_local or args.approve != result['request_sha256']:
                         raise PermissionError('Use --allow-local and --approve with request_sha256')
-                    answer = generate(args.model, args.question, image=snapshot.data)
+                    answer = generate('ollama', args.model, args.question, image=snapshot.data)
                     result = {'response': answer}
                     if args.record:
                         with closing(connect(args.home)) as db, db:

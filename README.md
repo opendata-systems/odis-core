@@ -1,5 +1,5 @@
 # ODIS Core
-**OpenData Intelligence System** · 0.12.1 · [Русский](README.ru.md)
+**OpenData Intelligence System** · 0.13.0 · [Русский](README.ru.md)
 
 A small local notebook for exploring how much context an AI assistant needs. Choose a note, inspect it offline, then decide whether a local model may read it.
 
@@ -92,7 +92,7 @@ History lists the last 50 runs. Export accepts 1–50 distinct run IDs and print
 
 Run `python3 desktop.py` on a computer with Tk and a graphical display. Import text, select notes, choose a task and enter a model name. Save plan & preview stores the plan locally. History shows recorded metadata. Use the CLI to approve inference. The desktop window does not call models. Docker remains CLI-only.
 
-In 0.5.1 the Ollama HTTP client lives in modules/ollama.py. The CLI still checks approval before calling generate(model, prompt). No remote fallback is configured.
+In 0.5.1 the Ollama HTTP client moved to modules/ollama.py. The current dispatcher still checks approval before calling a selected fixed-loopback adapter. No remote fallback is configured.
 
 ## 0.6.0 · Sequential review
 
@@ -201,3 +201,18 @@ The second command reads `selected.json.sha256`, streams the JSON bytes and repo
 ## 0.12.1 · Verify exports in the desktop
 
 In History, enable **Write .sha256 sidecar** before exporting selected runs. Use **Verify export…** in the main window to choose the JSON later. The window reports only success or an error and does not display the export. The answer consent checkbox remains separate and resets after selection changes and export attempts.
+
+## 0.13.0 · Local text adapters
+
+Ollama remains the default. For a local OpenAI-compatible text server listening on fixed loopback port 8080, select `openai-local` explicitly.
+
+```sh
+python3 odis.py plan summary 1 --model MODEL --adapter openai-local
+python3 odis.py preview 1
+python3 odis.py run 1 --allow-local --approve DIGEST
+python3 odis.py ask 1 "What should I measure?" --model MODEL --adapter openai-local --allow-local
+```
+
+The adapter posts one user message to `http://127.0.0.1:8080/v1/chat/completions`, requires one complete nonempty text choice and never retries or redirects. New OpenAI-compatible plans bind the adapter, model and prompt into the approval digest. Plan and run metadata include the adapter. Existing plans and databases default to Ollama and retain their original digest. Vision still uses Ollama only.
+
+Verify that the server and model are local before sending confidential data. A loopback address does not rule out server-side forwarding. ODIS rejects model names ending in `:cloud` or `-cloud`, but cannot inspect aliases or server configuration.

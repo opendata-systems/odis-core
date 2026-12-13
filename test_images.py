@@ -93,7 +93,7 @@ class Vision(unittest.TestCase):
         self.assertEqual(self.review['model'], 'demo')
         self.assertEqual(self.review['image']['sha256'], hashlib.sha256(png()).hexdigest())
         self.assertEqual(self.invoke(*self.flags), {'response': 'answer\n\x1b[31m'})
-        self.generate.assert_called_once_with('demo', 'Цвет?', image=png())
+        self.generate.assert_called_once_with('ollama', 'demo', 'Цвет?', image=png())
 
     def test_binding(self):
         self.invoke('--allow-local', code=1)

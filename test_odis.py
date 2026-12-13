@@ -73,7 +73,7 @@ class Notebook(unittest.TestCase):
         generate.assert_not_called()
         generate.return_value = 'answer'
         self.assertEqual(self.call('run', '1', '--approve', plan['sha256'], '--allow-local').strip(), 'answer')
-        generate.assert_called_once_with('demo', plan['prompt'])
+        generate.assert_called_once_with('ollama', 'demo', plan['prompt'])
         self.assertNotIn('третья', self.call('audit'))
 
     @patch('odis.generate')
@@ -192,6 +192,42 @@ class Notebook(unittest.TestCase):
         for name in ['model:cloud', 'demo-CLOUD', 'two words']:
             self.call('plan', 'summary', '1', '--model', name, code=1)
         self.assertEqual(self.call('plans').strip(), '')
+
+    @patch('odis.generate', return_value='local answer')
+    def test_openai_local_plan_binds_adapter(self, generate):
+        self.call('add', 'local source')
+        plan = json.loads(self.call('plan', 'summary', '1', '--model', 'demo',
+                                    '--adapter', 'openai-local'))
+        self.assertEqual(plan['adapter'], 'openai-local')
+        self.call('run', '1', '--allow-local', '--approve', plan['sha256'], '--record')
+        generate.assert_called_once_with('openai-local', 'demo', plan['prompt'])
+        row = json.loads(self.call('history'))[0]
+        self.assertEqual(row['adapter'], 'openai-local')
+        db = odis.sqlite3.connect(odis.Path(self.home) / 'memory.sqlite3')
+        with db:
+            db.execute("UPDATE plans SET adapter='ollama' WHERE id=1")
+        db.close()
+        self.call('preview', '1', code=1)
+
+    def test_legacy_plan_defaults_to_ollama(self):
+        from modules import plans
+
+        path = odis.Path(self.home) / 'legacy.sqlite3'
+        db = odis.sqlite3.connect(path)
+        db.executescript('''
+            CREATE TABLE notes(id INTEGER PRIMARY KEY, body TEXT NOT NULL);
+            CREATE TABLE plans(id INTEGER PRIMARY KEY, task TEXT NOT NULL, model TEXT NOT NULL,
+                note_ids TEXT NOT NULL, digest TEXT NOT NULL,
+                created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+            INSERT INTO notes(id,body) VALUES (1,'legacy source');
+        ''')
+        _, digest = plans.prepare(db, 'summary', 'legacy', [1])
+        db.execute('''INSERT INTO plans(task,model,note_ids,digest)
+                      VALUES ('summary','legacy','[1]',?)''', (digest,))
+        plans.initialize(db)
+        adapter, model, _, current = plans.load(db, 1)
+        db.close()
+        self.assertEqual((adapter, model, current), ('ollama', 'legacy', digest))
 
     @patch('modules.ollama.http.client.HTTPConnection')
     def test_partial_response_never_recorded(self, connect):

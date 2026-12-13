@@ -37,7 +37,7 @@ class Sequence(unittest.TestCase):
         self.assertNotIn('\x1b', output)
         self.assertEqual([json.loads(line)['plan'] for line in output.splitlines()], [1, 2, 3])
         self.assertEqual(self.generate.call_args_list,
-                         [call('demo', plan['prompt']) for plan in self.plans])
+                         [call('ollama', 'demo', plan['prompt']) for plan in self.plans])
         self.assertEqual(json.loads(self.cli('history')), [])
 
     def test_preflight(self):

@@ -89,3 +89,7 @@ File exports can opt in to a restricted SHA-256 sidecar. Offline verification st
 ## 0.12.1 · Desktop export verification
 
 Desktop history can request the same sidecar for selected exports. The main window verifies a chosen JSON and adjacent checksum without displaying the file or requiring a notebook record.
+
+## 0.13.0 · Local text adapters
+
+Reviewed plans and single-note questions can select Ollama or a fixed-loopback OpenAI-compatible text server. The adapter is stored in plans and run metadata and is bound into new non-Ollama approval digests. Existing plans and databases default to Ollama without changing their digest. Vision remains on the separately verified Ollama path.

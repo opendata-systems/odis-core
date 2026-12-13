@@ -11,11 +11,13 @@ def initialize(db):
     db.execute("""CREATE TABLE IF NOT EXISTS runs(
         id INTEGER PRIMARY KEY, plan_id INTEGER NOT NULL, model TEXT NOT NULL,
         created_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, response TEXT,
-        kind TEXT NOT NULL DEFAULT 'plan'
+        kind TEXT NOT NULL DEFAULT 'plan', adapter TEXT NOT NULL DEFAULT 'ollama'
     )""")
     columns = {row[1] for row in db.execute('PRAGMA table_info(runs)')}
     if 'kind' not in columns:
         db.execute("ALTER TABLE runs ADD COLUMN kind TEXT NOT NULL DEFAULT 'plan'")
+    if 'adapter' not in columns:
+        db.execute("ALTER TABLE runs ADD COLUMN adapter TEXT NOT NULL DEFAULT 'ollama'")
 
 
 def record_vision(db, model, response=None):
@@ -45,7 +47,7 @@ def clear_responses(db, ids, confirm=False):
 
 
 def _rows(db, ids, include_response, before=None, limit=50, kind=None):
-    columns = 'id,kind,plan_id,model,created_utc'
+    columns = 'id,kind,adapter,plan_id,model,created_utc'
     if ids is None:
         if (not 1 <= limit <= 50 or (before is not None and before < 1)
                 or kind not in (None, 'plan', 'vision')):

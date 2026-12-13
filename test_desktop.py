@@ -246,14 +246,17 @@ class Window(unittest.TestCase):
             folder = Path(tmp)
             view = desktop.Review(root, folder / 'notebook')
             source = folder / 'sensitive-server.log'
-            source.write_text('INFO startup for private-user\nERROR denied private-token\n',
-                              encoding='utf8')
+            source.write_text(
+                'INFO startup for private-user\nERROR denied private-token\n'
+                '192.0.2.1 - private-user [date] "GET /secret HTTP/1.1" 200 1\n'
+                '192.0.2.2 - - [date] "POST /login HTTP/1.1" 500 0\n',
+                encoding='utf8')
             with patch('desktop.filedialog.askopenfilename', return_value=str(source)):
                 window = view.log_summary()
             root.update()
             details = window.details.get('1.0', 'end')
             summary = json.loads(details)
-            self.assertEqual(summary['lines'], 2)
+            self.assertEqual(summary['lines'], 4)
             self.assertEqual(summary['levels']['info'], 1)
             self.assertEqual(summary['levels']['error'], 1)
             self.assertNotIn('private-user', details)
@@ -265,6 +268,22 @@ class Window(unittest.TestCase):
                 window.export_button.invoke()
             self.assertEqual(json.loads(target.read_text('utf8')), summary)
             self.assertTrue(Path(str(target) + '.sha256').is_file())
+            access = window.access_summary()
+            root.update()
+            access_details = access.details.get('1.0', 'end')
+            access_summary = json.loads(access_details)
+            self.assertEqual(access_summary['statuses']['2xx'], 1)
+            self.assertEqual(access_summary['statuses']['5xx'], 1)
+            self.assertEqual(access_summary['statuses']['unknown'], 2)
+            self.assertNotIn('private-user', access_details)
+            self.assertNotIn('/secret', access_details)
+            access_target = folder / 'access-summary.json'
+            access.checksum.set(True)
+            with patch('desktop.filedialog.asksaveasfilename',
+                       return_value=str(access_target)):
+                access.export_button.invoke()
+            self.assertEqual(json.loads(access_target.read_text('utf8')), access_summary)
+            self.assertTrue(Path(str(access_target) + '.sha256').is_file())
             baseline = folder / 'baseline.log'
             baseline.write_text('INFO baseline\nWARNING old warning\n', encoding='utf8')
             with patch('desktop.filedialog.askopenfilename', return_value=str(baseline)):
@@ -299,6 +318,14 @@ class Window(unittest.TestCase):
                 error.assert_called_once()
                 self.assertIn('Current log changed since review', error.call_args.args[1])
             self.assertFalse(changed_comparison.exists())
+            changed_access = folder / 'changed-access.json'
+            with patch('desktop.filedialog.asksaveasfilename',
+                       return_value=str(changed_access)), \
+                    patch('desktop.messagebox.showerror') as error:
+                access.export_button.invoke()
+                error.assert_called_once()
+                self.assertIn('changed since review', error.call_args.args[1])
+            self.assertFalse(changed_access.exists())
             generate.assert_not_called()
 
     def test_png_preview(self):

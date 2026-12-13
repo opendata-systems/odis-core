@@ -636,13 +636,55 @@ class LogComparisonWindow(tk.Toplevel):
             self.status.configure(text=result)
 
 
+class AccessLogSummaryWindow(tk.Toplevel):
+    """Review and digest-bound export of HTTP status-class counts."""
+
+    def __init__(self, parent, command, source, summary):
+        super().__init__(parent)
+        self.title('ODIS · HTTP access log summary')
+        self.minsize(540, 350)
+        self.command = command
+        self.source = source
+        self.summary_data = summary
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(0, weight=1)
+        self.details = ScrolledText(self, wrap='word', padx=12, pady=12,
+                                    relief='flat', bg='#152237', fg='#e3efff')
+        self.details.grid(row=0, column=0, sticky='nsew', padx=10, pady=(10, 0))
+        self.details.insert('1.0', json.dumps(summary, indent=2))
+        self.details.configure(state='disabled')
+        actions = ttk.Frame(self, padding=10)
+        actions.grid(row=1, column=0, sticky='ew')
+        self.checksum = tk.BooleanVar(self, False)
+        ttk.Checkbutton(actions, text='Write .sha256 sidecar',
+                        variable=self.checksum).pack(side='left')
+        self.status = ttk.Label(actions)
+        self.status.pack(side='left', padx=12)
+        self.export_button = ttk.Button(actions, text='Export reviewed access summary…',
+                                        command=self.export)
+        self.export_button.pack(side='right')
+
+    def export(self):
+        path = filedialog.asksaveasfilename(parent=self, title='Choose a new file',
+                                            defaultextension='.json',
+                                            filetypes=[('JSON', '*.json')])
+        if not path:
+            return
+        extra = ['--checksum'] if self.checksum.get() else []
+        result = self.command(
+            'access-log-summary-export', self.source, '--output', path,
+            '--expect-sha256', self.summary_data['sha256'], *extra)
+        if result:
+            self.status.configure(text=result)
+
+
 class LogSummaryWindow(tk.Toplevel):
     """Explicit review and digest-bound export of a content-free log summary."""
 
     def __init__(self, parent, command, source, summary):
         super().__init__(parent)
         self.title('ODIS · Offline log summary')
-        self.minsize(520, 350)
+        self.minsize(860, 350)
         self.command = command
         self.source = source
         self.summary_data = summary
@@ -666,6 +708,9 @@ class LogSummaryWindow(tk.Toplevel):
         self.compare_button = ttk.Button(actions, text='Compare to baseline…',
                                          command=self.compare)
         self.compare_button.pack(side='right', padx=8)
+        self.access_button = ttk.Button(actions, text='HTTP status summary…',
+                                        command=self.access_summary)
+        self.access_button.pack(side='right')
 
     def export(self):
         path = filedialog.asksaveasfilename(parent=self, title='Choose a new file',
@@ -692,6 +737,13 @@ class LogSummaryWindow(tk.Toplevel):
             return None
         return LogComparisonWindow(
             self, self.command, baseline, self.source, json.loads(result))
+
+    def access_summary(self):
+        result = self.command('access-log-summary', self.source)
+        if result is None:
+            return None
+        return AccessLogSummaryWindow(
+            self, self.command, self.source, json.loads(result))
 
 
 class Review:

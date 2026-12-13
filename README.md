@@ -627,6 +627,10 @@ python3 odis.py verify-export ./access-summary.json
 
 The export contains only the content-free summary. It uses mode `0600` on POSIX, atomic no-overwrite publication and optional sidecar rollback. `--expect-sha256` can bind publication to a previously reviewed source digest and refuses a changed log. Source and destination paths, addresses, identities and request data are never printed or stored.
 
+## 0.39.2 · Desktop HTTP access summary review
+
+After choosing **Log summary…**, select **HTTP status summary…** to inspect the same source in a separate content-free window. Only file metadata, SHA-256 and status-class counts are displayed. **Export reviewed access summary…** uses the protected no-overwrite path and binds the report to the displayed source digest; changing the file blocks export. No address, identity, request, URL or user-agent text is shown.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

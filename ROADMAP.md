@@ -289,3 +289,7 @@ The offline CLI counts `1xx` through `5xx` and unknown lines in common or combin
 ## 0.39.1 · Verifiable HTTP access summary export
 
 The CLI writes content-free HTTP status-class counts to a new mode-0600 JSON file with an optional SHA-256 sidecar. Atomic no-overwrite publication can bind to the reviewed source digest, rolls back on sidecar conflicts and retains no address, identity, request, path or notebook record.
+
+## 0.39.2 · Desktop HTTP access summary review
+
+The local log-summary window explicitly opens a separate HTTP status-class view for the same reviewed source. Protected export is bound to its displayed digest and is refused if the log changes, with optional checksum output and no address, identity, request, URL, background read or model call.

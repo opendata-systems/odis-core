@@ -8,10 +8,11 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from modules import REGISTRY, documents, plans, history, coordinator, images, adapters, api, monitor
+from modules import (REGISTRY, documents, plans, history, coordinator, images, adapters, api,
+                     collector, monitor)
 from modules.adapters import generate
 
-VERSION = '0.16.1'
+VERSION = '0.16.2'
 
 
 def connect(home):
@@ -97,6 +98,10 @@ def main(argv=None):
     sub = p.add_subparsers(dest='action', required=True)
     server = sub.add_parser('serve', help='Run the authenticated loopback API')
     server.add_argument('--port', type=int, default=8765)
+    agent = sub.add_parser('agent-heartbeat', allow_abbrev=False,
+                           help='Send one heartbeat to the same-host API')
+    agent.add_argument('credential', type=Path)
+    agent.add_argument('--port', type=int, default=8765)
     sub.add_parser('asset-add', help='Register a local monitoring target').add_argument('name')
     sub.add_parser('heartbeat', help='Record a heartbeat for one asset').add_argument('id', type=int)
     enroll = sub.add_parser('agent-enroll', allow_abbrev=False,
@@ -167,6 +172,13 @@ def main(argv=None):
     ask.add_argument('--adapter', choices=adapters.NAMES, default='ollama')
     ask.add_argument('--allow-local', action='store_true')
     args = p.parse_args(argv)
+    if args.action == 'agent-heartbeat':
+        try:
+            print(collector.heartbeat(args.credential, args.port))
+            return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
     if args.action == 'serve':
         token = os.getenv('ODIS_API_TOKEN', '')
         try:

@@ -121,3 +121,7 @@ An existing asset can rotate a random collector token into a new mode-0600 JSON 
 ## 0.16.1 · Authenticated loopback heartbeats
 
 A same-host collector can submit an empty heartbeat to its asset-specific endpoint. Its separate bearer token is compared by hash, and a required 32–128 character idempotency key prevents the same event from creating another row. Only hashes are stored. All other API writes remain closed, and the fixed loopback binding, silent access log and additive receipt table preserve local operation and existing databases.
+
+## 0.16.2 · One-shot local collector
+
+A CLI client reads a bounded, private credential file and sends one heartbeat to a selected port on fixed `127.0.0.1`. It generates the idempotency key in memory and prints only the asset ID after validating the bounded response. Invalid files, permissive POSIX modes, symlinks where no-follow is available and unavailable or unexpected APIs fail without printing the credential path, token or key. The client never opens the notebook directly.

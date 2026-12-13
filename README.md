@@ -306,3 +306,13 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Idempotency-Key: $KEY" \
 The endpoint accepts no body or query string. A new event returns HTTP 202; retrying the same 32–128 character printable ASCII key returns HTTP 200 and the original timestamp without creating another heartbeat. The database stores SHA-256 hashes of the token and key, not their plaintext. The global `ODIS_API_TOKEN` cannot replace an asset credential. Token rotation invalidates the old credential, and all other POST, PUT, PATCH and DELETE requests remain closed.
 
 This is a loopback-only building block, not a remote agent protocol. It has no TLS, certificate identity, revocation list, clock proof, rate limiting or protection after a credential file is stolen. Keep the service on `127.0.0.1`; do not proxy or expose it to a network.
+
+## 0.16.2 · One-shot local collector
+
+Send one heartbeat without placing the credential token in a shell command:
+
+```sh
+python3 odis.py agent-heartbeat ./accounting-agent.json --port 8765
+```
+
+The client reads at most 4 KiB from a regular credential file, requires no group/other access on POSIX, generates the idempotency key in memory, connects only to `127.0.0.1` and validates a response of at most 4 KiB. It prints only the asset ID on success. It does not open the notebook directly, install a service, schedule itself, retry automatically or send logs. Run it from a trusted same-host supervisor only after starting `odis.py serve`.

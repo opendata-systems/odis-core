@@ -195,6 +195,19 @@ class LocalAPI(unittest.TestCase):
         self.assertEqual(self.request('/v1/status', self.token, 'POST')[0], 405)
         self.assertEqual(self.request('/v1/assets/1/heartbeat', method='PUT')[0], 405)
 
+    def test_collector_cli_round_trip(self):
+        token = self.enroll()
+        credential = self.home.parent / 'server-1.json'
+        output = io.StringIO()
+        with redirect_stdout(output), redirect_stderr(output):
+            self.assertEqual(odis.main(['agent-heartbeat', str(credential),
+                                        '--port', str(self.port)]), 0)
+        self.assertIn('Heartbeat accepted for asset 1', output.getvalue())
+        self.assertNotIn(token, output.getvalue())
+        self.assertNotIn(str(credential), output.getvalue())
+        with closing(sqlite3.connect(self.home / 'memory.sqlite3')) as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM heartbeats').fetchone()[0], 1)
+
 
 class ServeCommand(unittest.TestCase):
     def test_token_required_before_creating_notebook(self):

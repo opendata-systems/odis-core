@@ -97,6 +97,20 @@ class Window(unittest.TestCase):
                               '2000-01-01 00:10:15', '601'))
             self.assertIn('Over 300s', gaps.status.cget('text'))
             self.assertNotIn('token', json.dumps(gaps.table.item('15')))
+            gap_report = home / 'heartbeat-gaps.json'
+            gaps.checksum.set(True)
+            with patch('desktop.filedialog.asksaveasfilename', return_value=str(gap_report)):
+                gaps.export_button.invoke()
+            exported_gaps = json.loads(gap_report.read_text('utf8'))
+            self.assertEqual(exported_gaps['asset'], 1)
+            self.assertEqual(exported_gaps['longer_than'], 300)
+            self.assertEqual([row['to_id'] for row in exported_gaps['gaps']], [15])
+            self.assertNotIn('token', json.dumps(exported_gaps))
+            self.assertTrue(Path(str(gap_report) + '.sha256').is_file())
+            with patch('desktop.filedialog.askopenfilename', return_value=str(gap_report)):
+                view.verify_export()
+            self.assertEqual(view.output.get('1.0', 'end').strip(),
+                             'Export checksum verified')
             events.gap_threshold.set('0')
             with patch('desktop.messagebox.showerror') as error:
                 self.assertIsNone(events.open_gaps())

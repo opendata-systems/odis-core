@@ -169,3 +169,7 @@ The local heartbeat history window opens a manually requested, paged table of in
 ## 0.22.0 · Verifiable heartbeat gap reports
 
 The CLI exports one asset's complete thresholded gap report to a new mode-0600 JSON file with an optional SHA-256 sidecar. The document records the explicit threshold and metadata-only intervals, never names, credentials or receipt hashes, and uses the existing atomic no-overwrite and offline verification flow.
+
+## 0.22.1 · Desktop heartbeat gap export
+
+The local gap-review window exports the complete report for its reviewed asset and fixed threshold through the same protected CLI path, optionally with a SHA-256 sidecar. Export is an explicit action independent of the visible page and does not change the database or invoke a model.

@@ -399,3 +399,7 @@ python3 odis.py verify-export ./asset-1-gaps.json
 ```
 
 The JSON records the asset ID, explicit threshold and every matching metadata-only interval. It excludes the asset name, collector token, token hash, idempotency receipts and model output. JSON and sidecar use mode `0600` on POSIX, existing destinations are never replaced, and a sidecar conflict rolls back the new JSON. Verification detects later changes but does not authenticate who created the report.
+
+## 0.22.1 · Desktop heartbeat gap export
+
+In the gap-review window, choose whether to write a `.sha256` sidecar and select **Export full gap report…**. The export always uses the asset and threshold fixed when the window was opened and contains every matching interval, not only the visible page. It follows the same protected CLI path and can be checked with **Verify export…** in the main window.

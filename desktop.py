@@ -1212,6 +1212,26 @@ class WatchWindow(tk.Toplevel):
         super().destroy()
 
 
+class WatchSessionComparisonWindow(tk.Toplevel):
+    """Read-only review of a strict content-free watch-session comparison."""
+
+    def __init__(self, parent, comparison):
+        super().__init__(parent)
+        self.title('ODIS · Watch-session comparison')
+        self.minsize(720, 420)
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(0, weight=1)
+        self.details = ScrolledText(
+            self, wrap='word', padx=12, pady=12,
+            relief='flat', bg='#152237', fg='#e3efff')
+        self.details.grid(row=0, column=0, sticky='nsew', padx=10, pady=(10, 0))
+        self.details.insert('1.0', json.dumps(comparison, indent=2))
+        self.details.configure(state='disabled')
+        ttk.Label(
+            self, text='Local review only · Original logs and notebook remain unopened',
+            padding=10).grid(row=1, column=0, sticky='w')
+
+
 class Review:
     def __init__(self, root, home):
         self.home = home
@@ -1234,6 +1254,7 @@ class Review:
         bar.grid(row=0, columnspan=2, sticky='ew', pady=(0, 12))
         for label, callback in [('Import file', self.pick), ('Preview PNG', self.image),
                                 ('Log summary…', self.log_summary), ('Watch log…', self.watch_log),
+                                ('Compare sessions…', self.watch_session_compare),
                                 ('Verify export…', self.verify_export), ('Refresh', self.refresh),
                                 ('History', self.history), ('Assets', self.assets)]:
             ttk.Button(bar, text=label, command=callback).pack(side='left', padx=3)
@@ -1313,6 +1334,26 @@ class Review:
 
     def watch_log(self):
         return WatchWindow(self.output.winfo_toplevel())
+
+    def watch_session_compare(self):
+        baseline = filedialog.askopenfilename(
+            parent=self.output.winfo_toplevel(),
+            title='Choose baseline watch-session export',
+            filetypes=[('JSON', '*.json')])
+        if not baseline:
+            return None
+        current = filedialog.askopenfilename(
+            parent=self.output.winfo_toplevel(),
+            title='Choose current watch-session export',
+            filetypes=[('JSON', '*.json')])
+        if not current:
+            return None
+        result = self.command('watch-session-compare', baseline, current)
+        if result is None:
+            return None
+        self.show('Opened content-free watch-session comparison in a separate window.')
+        return WatchSessionComparisonWindow(
+            self.output.winfo_toplevel(), json.loads(result))
 
     def log_summary(self):
         path = filedialog.askopenfilename(parent=self.output.winfo_toplevel(),

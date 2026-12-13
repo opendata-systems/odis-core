@@ -9,6 +9,47 @@ from unittest.mock import patch
 
 @unittest.skipUnless(os.getenv('ODIS_GUI_TEST') == '1', 'Requires Tk and display')
 class Window(unittest.TestCase):
+    def test_watch_session_comparison_is_explicit_and_content_free(self):
+        import desktop
+        from modules import watch
+
+        root = desktop.tk.Tk()
+        self.addCleanup(root.destroy)
+        with tempfile.TemporaryDirectory() as tmp, patch('odis.generate') as model:
+            folder = Path(tmp)
+            baseline_path = folder / 'baseline-session.json'
+            current_path = folder / 'current-session.json'
+            baseline = watch.Session('severity', False, {'error': 0})
+            baseline.add({
+                'event': 'started', 'lines': 1,
+                'levels': {'critical': 0, 'error': 1, 'warning': 0,
+                           'info': 0, 'debug': 0, 'unknown': 0},
+            })
+            watch.export_session(baseline, 'polls', baseline_path)
+            current = watch.Session('severity', False, {'error': 0})
+            current.add({
+                'event': 'started', 'lines': 2,
+                'levels': {'critical': 0, 'error': 2, 'warning': 0,
+                           'info': 0, 'debug': 0, 'unknown': 0},
+            })
+            watch.export_session(current, 'alert', current_path)
+            view = desktop.Review(root, folder / 'home')
+            with patch('desktop.filedialog.askopenfilename',
+                       side_effect=[str(baseline_path), str(current_path)]) as dialog:
+                window = view.watch_session_compare()
+            self.assertEqual(dialog.call_count, 2)
+            root.update()
+            details = window.details.get('1.0', 'end')
+            report = json.loads(details)
+            self.assertEqual(report['kind'], 'severity')
+            self.assertEqual(report['lines_delta'], 1)
+            self.assertEqual(report['levels_deltas']['error'], 1)
+            self.assertNotIn(str(baseline_path), details)
+            self.assertNotIn(str(current_path), details)
+            self.assertIn('content-free watch-session comparison',
+                          view.output.get('1.0', 'end'))
+            model.assert_not_called()
+
     def test_foreground_watch_is_explicit_bounded_and_stoppable(self):
         import desktop
 

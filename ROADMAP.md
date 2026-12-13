@@ -449,3 +449,7 @@ The CLI compares two bounded, stable and strictly validated content-free watch-s
 ## 0.57.1 · Machine-readable watch-session regression check
 
 The comparison check exits with status 2 when line, alert-poll or explicitly selected counter increases exceed non-negative allowances, 0 when every selected delta passes and 1 for missing limits, mismatched counters or invalid input. Baseline totals alone never trigger attention, and the command retains no scheduler, notebook or source-log access.
+
+## 0.57.2 · Desktop watch-session comparison review
+
+The local desktop explicitly selects baseline and current watch-session exports and opens the same strictly validated content-free comparison in a read-only window. It displays no selected paths, opens neither original logs nor the notebook for comparison, and never starts a model or background read.

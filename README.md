@@ -989,3 +989,7 @@ python3 odis.py watch-session-compare-check baseline.json current.json \
 ```
 
 At least one explicit non-negative limit is required. The command prints the same content-free comparison and exits 2 when a selected increase is above its allowance, 0 when all selected deltas pass, and 1 for invalid input or configuration. Existing baseline totals and unselected counters do not trigger attention.
+
+## 0.57.2 · Review watch-session comparisons in the desktop
+
+Run `python3 desktop.py`, choose **Compare sessions…**, then explicitly select the baseline and current JSON exports. A separate read-only window shows the same strict content-free comparison as the CLI. The selected paths are not displayed, original logs and notebook data are not opened for the comparison, and no model or background read is started.

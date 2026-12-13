@@ -261,3 +261,7 @@ The CLI writes content-free comparison hashes and deltas to a new mode-0600 JSON
 ## 0.34.2 · Desktop log comparison review
 
 The local log-summary window explicitly selects a baseline and displays only the content-free comparison. Protected export is bound to both reviewed source hashes and is refused if either log changes, with optional checksum output and no paths, lines, background reads or model calls.
+
+## 0.35.0 · Machine-readable log regression check
+
+The offline CLI emits the same content-free comparison and exits with status 2 only when critical or error counts increase from the baseline, 0 otherwise, and 1 for invalid input or runtime failure. It creates no scheduler or notebook and treats worsening lexical counts as review signals, not incident proof.

@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.34.2'
+VERSION = '0.35.0'
 
 
 def connect(home):
@@ -149,6 +149,13 @@ def main(argv=None):
     log_compare.add_argument('current', type=Path)
     log_compare.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
                              metavar='BYTES')
+    log_compare_check = sub.add_parser(
+        'log-compare-check', allow_abbrev=False,
+        help='Exit 2 when critical or error lines increase from baseline')
+    log_compare_check.add_argument('baseline', type=Path)
+    log_compare_check.add_argument('current', type=Path)
+    log_compare_check.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
+                                   metavar='BYTES')
     log_compare_export = sub.add_parser(
         'log-compare-export', allow_abbrev=False,
         help='Write a protected content-free log comparison JSON')
@@ -341,6 +348,15 @@ def main(argv=None):
         try:
             print(logs.compare(args.baseline, args.current, args.max_bytes))
             return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'log-compare-check':
+        try:
+            output = logs.compare(args.baseline, args.current, args.max_bytes)
+            print(output)
+            deltas = json.loads(output)['level_deltas']
+            return 2 if deltas['critical'] > 0 or deltas['error'] > 0 else 0
         except ValueError as exc:
             print(exc, file=sys.stderr)
             return 1

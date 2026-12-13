@@ -604,3 +604,13 @@ The JSON contains only the two source hashes, `changed` and signed deltas. It sh
 ## 0.34.2 · Desktop log comparison review
 
 After opening **Log summary…** for the current file, choose **Compare to baseline…** and explicitly select the approved baseline. A separate window shows only hashes and signed deltas. **Export reviewed comparison…** binds the protected report to both displayed source hashes; changing either file after review blocks export. The optional sidecar, no-overwrite behavior and content-free guarantees remain unchanged.
+
+## 0.35.0 · Machine-readable log regression check
+
+Signal only a severe-count increase relative to an approved baseline:
+
+```sh
+python3 odis.py log-compare-check ./baseline.log ./current.log
+```
+
+The command prints the same content-free comparison and exits `2` when the `critical` or `error` delta is positive, `0` when neither increased, and `1` for invalid input or a runtime error. Existing baseline errors alone do not trigger attention, and decreases remain successful. No scheduler, notebook, network request or model call is created; the result is a lexical regression signal that requires operator review.

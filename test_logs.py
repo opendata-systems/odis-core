@@ -219,6 +219,33 @@ class LogSummary(unittest.TestCase):
             self.assertIn('exceeds', output)
             self.assertNotIn(str(present), output)
 
+    def test_log_compare_check_signals_only_increased_severe_levels(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            home = folder / 'unused'
+            baseline = folder / 'baseline.log'
+            current = folder / 'current.log'
+            baseline.write_bytes(b'ERROR known failure\nWARNING old warning\n')
+            current.write_bytes(b'ERROR known failure\nINFO recovered\n')
+            result = json.loads(self.cli(
+                home, 'log-compare-check', baseline, current))
+            self.assertEqual(result['level_deltas']['error'], 0)
+            self.assertEqual(result['level_deltas']['warning'], -1)
+            current.write_bytes(
+                b'ERROR known failure\nERROR new private-user failure\nFATAL stopped\n')
+            output = self.cli(
+                home, 'log-compare-check', baseline, current, code=2)
+            result = json.loads(output)
+            self.assertEqual(result['level_deltas']['error'], 1)
+            self.assertEqual(result['level_deltas']['critical'], 1)
+            self.assertNotIn('private-user', output)
+            self.assertNotIn(str(baseline), output)
+            self.assertNotIn(str(current), output)
+            output = self.cli(home, 'log-compare-check', baseline, current,
+                              '--max-bytes', 4, code=1)
+            self.assertIn('exceeds', output)
+            self.assertFalse(home.exists())
+
     def test_log_comparison_export_is_protected_and_verifiable(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

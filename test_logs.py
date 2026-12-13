@@ -5,7 +5,9 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 import odis
 
@@ -97,6 +99,26 @@ class LogSummary(unittest.TestCase):
             self.assertNotIn('private-user', output)
             self.assertNotIn('private-token', output)
             self.assertNotIn(str(path), output)
+
+    def test_file_change_during_read_is_rejected_without_partial_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            path = folder / 'changing-private.log'
+            path.write_bytes(b'INFO stable-looking content\n')
+            real = path.stat()
+            initial = SimpleNamespace(
+                st_mode=real.st_mode, st_dev=real.st_dev, st_ino=real.st_ino,
+                st_size=real.st_size, st_mtime_ns=real.st_mtime_ns,
+                st_mtime=real.st_mtime)
+            changed = SimpleNamespace(
+                st_mode=real.st_mode, st_dev=real.st_dev, st_ino=real.st_ino,
+                st_size=real.st_size + 1, st_mtime_ns=real.st_mtime_ns + 1,
+                st_mtime=real.st_mtime)
+            with patch('modules.logs.os.fstat', side_effect=[initial, changed]):
+                output = self.cli(folder / 'unused', 'log-summary', path, code=1)
+            self.assertEqual(output, 'Log file changed during read\n')
+            self.assertNotIn(str(path), output)
+            self.assertNotIn('stable-looking', output)
 
     def test_limit_and_input_fail_without_disclosing_path(self):
         with tempfile.TemporaryDirectory() as tmp:

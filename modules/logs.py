@@ -72,6 +72,12 @@ def _level(line):
     return 'debug'
 
 
+def _fingerprint(metadata):
+    modified_ns = getattr(
+        metadata, 'st_mtime_ns', int(metadata.st_mtime * 1_000_000_000))
+    return (metadata.st_dev, metadata.st_ino, metadata.st_size, modified_ns)
+
+
 def summarize(path, max_bytes=MAX_BYTES):
     """Return content-free counts with fixed-memory chunked log reading."""
     if not 1 <= max_bytes <= MAX_BYTES:
@@ -106,6 +112,7 @@ def summarize(path, max_bytes=MAX_BYTES):
             raise ValueError('Log input must be a regular file')
         if metadata.st_size > max_bytes:
             raise ValueError('Log file exceeds the configured byte limit')
+        fingerprint = _fingerprint(metadata)
         with os.fdopen(descriptor, 'rb') as stream:
             descriptor = -1
             for chunk in iter(lambda: stream.read(CHUNK_BYTES), b''):
@@ -122,6 +129,8 @@ def summarize(path, max_bytes=MAX_BYTES):
                         f'Log line exceeds the {MAX_LINE_BYTES}-byte limit')
             if pending:
                 record(pending)
+            if _fingerprint(os.fstat(stream.fileno())) != fingerprint:
+                raise ValueError('Log file changed during read')
     except OSError:
         raise ValueError('Cannot read log file') from None
     finally:

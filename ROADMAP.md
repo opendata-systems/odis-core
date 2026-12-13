@@ -273,3 +273,7 @@ All offline log summary, check, comparison and export paths now stream fixed 64 
 ## 0.37.0 · Structured JSON Lines severity
 
 Valid JSON object lines prefer recognized string values from `level`, `severity`, `log.level` or nested `log.level` before lexical scanning. Common syslog-style names normalize into the existing five levels; unsupported values, malformed JSON and ordinary text retain the prior bounded lexical behavior without emitting or storing any field content.
+
+## 0.37.1 · Stable log snapshot verification
+
+The shared offline reader fingerprints the opened file before and after streaming and rejects size, modification-time or identity changes instead of returning a potentially mixed digest and counts. All summary, check, comparison and export paths inherit the content-free failure without adding locks, background retries, paths or partial results.

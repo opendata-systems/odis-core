@@ -597,6 +597,10 @@ All log summary, check, comparison and export commands use the same fixed-memory
 
 For a valid JSON object line, ODIS first checks string fields `level`, `severity`, `log.level`, then nested `log.level`. Recognized syslog-style names such as `emergency`, `alert`, `crit`, `err`, `warning`, `notice`, `informational` and `trace` normalize into the existing five output levels. An explicit recognized field wins over severity words inside the message. Numeric or unsupported values, malformed JSON and ordinary text fall back to the existing first-standalone-word classifier. No parsed field or message is returned or stored.
 
+## 0.37.1 · Stable log snapshot verification
+
+Every offline log operation fingerprints the already opened file before and after its streaming pass. A change in file identity, size or modification time aborts with `Log file changed during read`; no digest, counts, path or partial report is returned. ODIS does not lock, copy or retry an active log automatically. Use a rotated, snapshotted or otherwise stable approved file when the producer is still writing.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

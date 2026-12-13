@@ -165,3 +165,7 @@ The CLI deterministically identifies intervals longer than an explicit 1–86400
 ## 0.21.1 · Desktop heartbeat gap review
 
 The local heartbeat history window opens a manually requested, paged table of intervals exceeding an explicit threshold. It uses the same metadata-only CLI path, performs no background polling or model calls, and presents gaps as review signals rather than proof of an intrusion or outage.
+
+## 0.22.0 · Verifiable heartbeat gap reports
+
+The CLI exports one asset's complete thresholded gap report to a new mode-0600 JSON file with an optional SHA-256 sidecar. The document records the explicit threshold and metadata-only intervals, never names, credentials or receipt hashes, and uses the existing atomic no-overwrite and offline verification flow.

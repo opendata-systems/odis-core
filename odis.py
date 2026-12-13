@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor)
 from modules.adapters import generate
 
-VERSION = '0.21.1'
+VERSION = '0.22.0'
 
 
 def connect(home):
@@ -46,6 +46,9 @@ def run(db, args):
         return monitor.export_file(db, args.output, args.stale_after, args.checksum)
     if args.action == 'asset-heartbeat-export':
         return monitor.export_heartbeat_file(db, args.id, args.output, args.checksum)
+    if args.action == 'asset-gap-export':
+        return monitor.export_heartbeat_gap_file(db, args.id, args.output, args.longer_than,
+                                                 args.checksum)
     if args.action == 'history':
         return history.records(db, before=args.before, limit=args.limit, kind=args.kind)
     if args.action == 'clear-responses':
@@ -145,6 +148,13 @@ def main(argv=None):
     heartbeat_export.add_argument('--output', type=Path, required=True)
     heartbeat_export.add_argument('--checksum', action='store_true',
                                   help='Also create OUTPUT.sha256 without overwriting files')
+    gap_export = sub.add_parser('asset-gap-export', allow_abbrev=False,
+                                help='Write one asset heartbeat gap report to new JSON')
+    gap_export.add_argument('id', type=int)
+    gap_export.add_argument('--output', type=Path, required=True)
+    gap_export.add_argument('--longer-than', type=int, default=300, metavar='SECONDS')
+    gap_export.add_argument('--checksum', action='store_true',
+                            help='Also create OUTPUT.sha256 without overwriting files')
     sub.add_parser('image-preview', help='Inspect a PNG offline').add_argument('path', type=Path)
     vision = sub.add_parser('vision', help='Review one PNG and question before local inference',
                             allow_abbrev=False)

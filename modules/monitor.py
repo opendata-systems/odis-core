@@ -116,6 +116,26 @@ def heartbeat_gaps(db, asset_id, longer_than=300, before=None, limit=50):
     return json.dumps(result, ensure_ascii=False, indent=2)
 
 
+def _all_heartbeat_gaps(db, asset_id, longer_than):
+    rows = db.execute('''
+        WITH ordered AS (
+            SELECT id AS to_id, received_utc AS to_utc,
+                   LAG(id) OVER (ORDER BY id) AS from_id,
+                   LAG(received_utc) OVER (ORDER BY id) AS from_utc
+            FROM heartbeats WHERE asset_id=?
+        ), measured AS (
+            SELECT from_id,from_utc,to_id,to_utc,
+                   CAST(strftime('%s',to_utc) AS INTEGER)
+                     - CAST(strftime('%s',from_utc) AS INTEGER) AS gap_seconds
+            FROM ordered WHERE from_id IS NOT NULL
+        )
+        SELECT from_id,from_utc,to_id,to_utc,gap_seconds
+        FROM measured WHERE gap_seconds > ? ORDER BY to_id DESC
+    ''', (asset_id, longer_than))
+    keys = ('from_id', 'from_utc', 'to_id', 'to_utc', 'gap_seconds')
+    return [{'asset': asset_id, **dict(zip(keys, row))} for row in rows]
+
+
 def authenticated_heartbeat(db, asset_id, token, idempotency_key):
     """Record one authenticated heartbeat, or return its prior receipt."""
     token_hash = hashlib.sha256(token.encode('ascii')).hexdigest()
@@ -284,3 +304,45 @@ def export_heartbeat_file(db, asset_id, path, checksum=False):
             raise
     suffix = ' with SHA-256' if checksum else ''
     return f'Exported {len(rows)} heartbeat(s){suffix}'
+
+
+def export_heartbeat_gap_file(db, asset_id, path, longer_than=300, checksum=False):
+    """Export one asset's complete thresholded gap report without secrets."""
+    path = Path(path)
+    if path.suffix.lower() != '.json':
+        raise ValueError('Choose a new .json file')
+    if not 1 <= asset_id <= 9223372036854775807 or not db.execute(
+            'SELECT 1 FROM assets WHERE id=?', (asset_id,)).fetchone():
+        raise ValueError('Asset not found')
+    if not 1 <= longer_than <= 86400:
+        raise ValueError('Gap threshold must be 1–86400 seconds')
+    rows = _all_heartbeat_gaps(db, asset_id, longer_than)
+    sidecar = Path(str(path) + '.sha256')
+    with tempfile.TemporaryDirectory(dir=path.parent, prefix='.odis-') as folder:
+        staged = Path(folder) / 'heartbeat-gaps.json'
+        with open(staged, 'x', encoding='utf-8',
+                  opener=lambda name, flags: os.open(name, flags, 0o600)) as out:
+            json.dump({'asset': asset_id, 'longer_than': longer_than, 'gaps': rows}, out,
+                      ensure_ascii=False, indent=2)
+            out.write('\n')
+        staged_checksum = Path(folder) / 'heartbeat-gaps.json.sha256'
+        if checksum:
+            with open(staged_checksum, 'x', encoding='ascii',
+                      opener=lambda name, flags: os.open(name, flags, 0o600)) as out:
+                out.write(_file_digest(staged) + '\n')
+        published = False
+        try:
+            os.link(staged, path)
+            published = True
+            if checksum:
+                os.link(staged_checksum, sidecar)
+        except FileExistsError:
+            if published:
+                _remove_own_link(staged, path)
+            raise ValueError('Destination or checksum exists. Choose a new .json file.') from None
+        except OSError:
+            if published:
+                _remove_own_link(staged, path)
+            raise
+    suffix = ' with SHA-256' if checksum else ''
+    return f'Exported {len(rows)} heartbeat gap(s){suffix}'

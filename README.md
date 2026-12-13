@@ -388,3 +388,14 @@ Each row contains the asset ID, bounding event IDs and UTC times, and the comput
 ## 0.21.1 · Desktop heartbeat gap review
 
 In the heartbeat history window, set **Gap over (seconds)** and choose **Review gaps…** to open the same metadata-only analysis in pages of 25. **Older** and **Newer** perform explicit local reads; the interface never polls in the background or calls a model. A listed interval is a signal for operator review, not proof of an intrusion or outage.
+
+## 0.22.0 · Verifiable heartbeat gap reports
+
+Export the complete thresholded report for one asset to a new protected file:
+
+```sh
+python3 odis.py asset-gap-export 1 --output ./asset-1-gaps.json --longer-than 300 --checksum
+python3 odis.py verify-export ./asset-1-gaps.json
+```
+
+The JSON records the asset ID, explicit threshold and every matching metadata-only interval. It excludes the asset name, collector token, token hash, idempotency receipts and model output. JSON and sidecar use mode `0600` on POSIX, existing destinations are never replaced, and a sidecar conflict rolls back the new JSON. Verification detects later changes but does not authenticate who created the report.

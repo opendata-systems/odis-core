@@ -353,3 +353,7 @@ The local authentication-summary window explicitly selects a plain or gzip basel
 ## 0.47.0 · Content-free UFW firewall summary
 
 The offline CLI classifies standard UFW text or journald JSON `MESSAGE` markers into mutually exclusive allow, block, reject, audit and unknown counts. It inherits stable bounded plain or gzip reading and returns only aggregate counts plus source metadata, never interfaces, addresses, ports, protocols, packet fields or messages; arbitrary iptables and nftables prefixes intentionally remain unknown.
+
+## 0.47.1 · Verifiable firewall summary export
+
+The CLI writes content-free UFW action counts to a new mode-0600 JSON file with optional SHA-256 sidecar verification. Atomic no-overwrite publication can bind to the reviewed source digest, rolls back on sidecar conflicts and retains no interface, address, port, protocol, packet field, message, path or notebook record.

@@ -488,6 +488,21 @@ def export_auth_summary(path, output, max_bytes=MAX_BYTES, checksum=False,
         'authentication log summary')
 
 
+def export_firewall_summary(path, output, max_bytes=MAX_BYTES, checksum=False,
+                            expected_sha256=None):
+    """Publish protected UFW counts without packet fields or content."""
+    summary = json.loads(firewall_summary(path, max_bytes))
+    if expected_sha256 is not None:
+        if not re.fullmatch(r'[0-9a-f]{64}', expected_sha256):
+            raise ValueError(
+                'Expected firewall-log SHA-256 must be 64 lowercase hex characters')
+        if summary['sha256'] != expected_sha256:
+            raise ValueError('Firewall log file changed since review')
+    return _export_report(
+        summary, output, checksum, 'firewall-log-summary',
+        'firewall log summary')
+
+
 def export_auth_comparison(baseline_path, current_path, output,
                            max_bytes=MAX_BYTES, checksum=False,
                            expected_baseline_sha256=None,

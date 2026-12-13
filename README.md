@@ -777,6 +777,18 @@ python3 odis.py firewall-log-summary ./journal-kernel.jsonl.gz
 
 The JSON contains only source metadata and mutually exclusive `allow`, `block`, `reject`, `audit` and `unknown` counts. ODIS recognizes bracketed UFW markers in ordinary lines or a journald string `MESSAGE`; matching is case-insensitive. Stable snapshot, gzip, source-size, decoded-size and line protections are inherited. Interfaces, source and destination addresses, ports, protocols, packet fields and messages are never returned or stored. Arbitrary iptables/nftables prefixes remain `unknown`; counts are review context, not proof of malicious traffic or firewall effectiveness.
 
+## 0.47.1 · Verifiable firewall summary export
+
+Write the aggregate UFW actions to a new protected report:
+
+```sh
+python3 odis.py firewall-log-summary-export ./ufw.log \
+  --output ./firewall-summary.json --checksum
+python3 odis.py verify-export ./firewall-summary.json
+```
+
+The export uses mode `0600` on POSIX, atomic no-overwrite publication and sidecar rollback. `--expect-sha256` binds it to a previously reviewed plain or gzip source digest and rejects a changed log. The file contains no interface, address, port, protocol, packet field, message or source path; offline checksum verification detects later report changes but does not authenticate its author.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

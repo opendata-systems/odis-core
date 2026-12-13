@@ -105,3 +105,7 @@ A long-running standard-library HTTP service binds only to 127.0.0.1. Health is 
 ## 0.14.1 · Read-only history API
 
 Authenticated clients can page through run metadata with the same 1–50 limit, exclusive ID cursor and plan or vision filter as the CLI. Responses and source content are never returned. Query names, values and duplicates are validated before opening the database.
+
+## 0.15.0 · Asset heartbeat state
+
+The local database can register named monitoring targets and timestamp heartbeats. A deterministic CLI view classifies each asset as never seen, online or stale using an explicit 1–86400 second threshold. Monitoring works without a model. No network collector or agent protocol is implied yet.

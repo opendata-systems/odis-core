@@ -8,10 +8,10 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from modules import REGISTRY, documents, plans, history, coordinator, images, adapters, api
+from modules import REGISTRY, documents, plans, history, coordinator, images, adapters, api, monitor
 from modules.adapters import generate
 
-VERSION = '0.14.1'
+VERSION = '0.15.0'
 
 
 def connect(home):
@@ -24,10 +24,17 @@ def connect(home):
     documents.initialize(db)
     plans.initialize(db)
     history.initialize(db)
+    monitor.initialize(db)
     return db
 
 
 def run(db, args):
+    if args.action == 'asset-add':
+        return monitor.add(db, args.name)
+    if args.action == 'heartbeat':
+        return monitor.heartbeat(db, args.id)
+    if args.action == 'assets':
+        return monitor.assets(db, args.stale_after)
     if args.action == 'history':
         return history.records(db, before=args.before, limit=args.limit, kind=args.kind)
     if args.action == 'clear-responses':
@@ -88,6 +95,10 @@ def main(argv=None):
     sub = p.add_subparsers(dest='action', required=True)
     server = sub.add_parser('serve', help='Run the authenticated read-only loopback API')
     server.add_argument('--port', type=int, default=8765)
+    sub.add_parser('asset-add', help='Register a local monitoring target').add_argument('name')
+    sub.add_parser('heartbeat', help='Record a heartbeat for one asset').add_argument('id', type=int)
+    assets = sub.add_parser('assets', help='List assets and heartbeat state')
+    assets.add_argument('--stale-after', type=int, default=300, metavar='SECONDS')
     sub.add_parser('image-preview', help='Inspect a PNG offline').add_argument('path', type=Path)
     vision = sub.add_parser('vision', help='Review one PNG and question before local inference',
                             allow_abbrev=False)

@@ -1,5 +1,5 @@
 # ODIS Core
-**OpenData Intelligence System** · 0.14.1 · [Русский](README.ru.md)
+**OpenData Intelligence System** · 0.15.0 · [Русский](README.ru.md)
 
 A small local notebook for exploring how much context an AI assistant needs. Choose a note, inspect it offline, then decide whether a local model may read it.
 
@@ -254,3 +254,17 @@ curl -H "Authorization: Bearer $ODIS_API_TOKEN" \
 ```
 
 The response contains `runs` and `next_before`. Use the latter as the next exclusive cursor; an additional request can return an empty page. Limits are 1–50 and `kind` is `plan` or `vision`. Unknown, blank or repeated query parameters are rejected. Metadata includes run type, adapter, plan ID when present, model and UTC time. It never includes a saved response, note, prompt, image, path or digest.
+
+## 0.15.0 · Local asset heartbeats
+
+Register a monitoring target, record a received heartbeat and inspect current state without using a model.
+
+```sh
+python3 odis.py asset-add "accounting-server"
+python3 odis.py heartbeat 1
+python3 odis.py assets --stale-after 300
+```
+
+The JSON list reports `never` before the first heartbeat, `online` while the latest timestamp is within the selected threshold and `stale` afterwards. The threshold must be 1–86400 seconds. Asset names are unique, limited to 128 characters and may not contain control characters. The audit log records command outcomes without names.
+
+This version provides the local state model for the first monitoring scenario. It does not install agents, accept heartbeats over the network, poll servers, send alerts or prove that a machine is healthy. Heartbeats are currently entered through the local CLI and should use synthetic targets during evaluation.

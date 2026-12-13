@@ -166,8 +166,20 @@ def export_summary(path, output, max_bytes=MAX_BYTES, checksum=False,
 
 
 def export_comparison(baseline_path, current_path, output,
-                      max_bytes=MAX_BYTES, checksum=False):
+                      max_bytes=MAX_BYTES, checksum=False,
+                      expected_baseline_sha256=None,
+                      expected_current_sha256=None):
     """Publish content-free comparison deltas without replacing files."""
     report = json.loads(compare(baseline_path, current_path, max_bytes))
+    for expected, key, label in (
+            (expected_baseline_sha256, 'baseline_sha256', 'Baseline'),
+            (expected_current_sha256, 'current_sha256', 'Current')):
+        if expected is None:
+            continue
+        if not re.fullmatch(r'[0-9a-f]{64}', expected):
+            raise ValueError(
+                f'Expected {label.lower()} SHA-256 must be 64 lowercase hex characters')
+        if report[key] != expected:
+            raise ValueError(f'{label} log changed since review')
     return _export_report(
         report, output, checksum, 'log-comparison', 'log comparison')

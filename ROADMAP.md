@@ -257,3 +257,7 @@ The offline CLI compares two bounded regular logs and emits only their SHA-256 v
 ## 0.34.1 · Verifiable log comparison export
 
 The CLI writes content-free comparison hashes and deltas to a new mode-0600 JSON file with an optional SHA-256 sidecar. The shared atomic no-overwrite flow rolls back on sidecar conflicts, retains no paths or lines and creates no notebook record, network request or model call.
+
+## 0.34.2 · Desktop log comparison review
+
+The local log-summary window explicitly selects a baseline and displays only the content-free comparison. Protected export is bound to both reviewed source hashes and is refused if either log changes, with optional checksum output and no paths, lines, background reads or model calls.

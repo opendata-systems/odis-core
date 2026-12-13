@@ -265,6 +265,24 @@ class Window(unittest.TestCase):
                 window.export_button.invoke()
             self.assertEqual(json.loads(target.read_text('utf8')), summary)
             self.assertTrue(Path(str(target) + '.sha256').is_file())
+            baseline = folder / 'baseline.log'
+            baseline.write_text('INFO baseline\nWARNING old warning\n', encoding='utf8')
+            with patch('desktop.filedialog.askopenfilename', return_value=str(baseline)):
+                comparison = window.compare()
+            root.update()
+            comparison_details = comparison.details.get('1.0', 'end')
+            report = json.loads(comparison_details)
+            self.assertTrue(report['changed'])
+            self.assertEqual(report['level_deltas']['error'], 1)
+            self.assertNotIn(str(baseline), comparison_details)
+            self.assertNotIn(str(source), comparison_details)
+            comparison_target = folder / 'comparison.json'
+            comparison.checksum.set(True)
+            with patch('desktop.filedialog.asksaveasfilename',
+                       return_value=str(comparison_target)):
+                comparison.export_button.invoke()
+            self.assertEqual(json.loads(comparison_target.read_text('utf8')), report)
+            self.assertTrue(Path(str(comparison_target) + '.sha256').is_file())
             source.write_text('WARNING changed after review\n', encoding='utf8')
             changed = folder / 'changed.json'
             with patch('desktop.filedialog.asksaveasfilename', return_value=str(changed)), \
@@ -273,6 +291,14 @@ class Window(unittest.TestCase):
                 error.assert_called_once()
                 self.assertIn('changed since review', error.call_args.args[1])
             self.assertFalse(changed.exists())
+            changed_comparison = folder / 'changed-comparison.json'
+            with patch('desktop.filedialog.asksaveasfilename',
+                       return_value=str(changed_comparison)), \
+                    patch('desktop.messagebox.showerror') as error:
+                comparison.export_button.invoke()
+                error.assert_called_once()
+                self.assertIn('Current log changed since review', error.call_args.args[1])
+            self.assertFalse(changed_comparison.exists())
             generate.assert_not_called()
 
     def test_png_preview(self):

@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.34.1'
+VERSION = '0.34.2'
 
 
 def connect(home):
@@ -158,6 +158,8 @@ def main(argv=None):
     log_compare_export.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
                                     metavar='BYTES')
     log_compare_export.add_argument('--checksum', action='store_true')
+    log_compare_export.add_argument('--expect-baseline-sha256')
+    log_compare_export.add_argument('--expect-current-sha256')
     log_summary_export = sub.add_parser(
         'log-summary-export', allow_abbrev=False,
         help='Write a protected content-free log summary JSON')
@@ -346,7 +348,8 @@ def main(argv=None):
         try:
             print(logs.export_comparison(
                 args.baseline, args.current, args.output,
-                args.max_bytes, args.checksum))
+                args.max_bytes, args.checksum,
+                args.expect_baseline_sha256, args.expect_current_sha256))
             return 0
         except ValueError as exc:
             print(exc, file=sys.stderr)

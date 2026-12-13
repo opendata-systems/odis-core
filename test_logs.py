@@ -254,6 +254,37 @@ class LogSummary(unittest.TestCase):
             self.assertEqual(target.read_bytes(), before)
             self.assertFalse(home.exists())
 
+    def test_comparison_export_can_bind_both_reviewed_digests(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            baseline = folder / 'baseline.log'
+            current = folder / 'current.log'
+            baseline.write_bytes(b'INFO baseline\n')
+            current.write_bytes(b'ERROR current\n')
+            baseline_digest = hashlib.sha256(baseline.read_bytes()).hexdigest()
+            current_digest = hashlib.sha256(current.read_bytes()).hexdigest()
+            target = folder / 'bound-comparison.json'
+            self.cli(folder / 'unused', 'log-compare-export', baseline, current,
+                     '--output', target,
+                     '--expect-baseline-sha256', baseline_digest,
+                     '--expect-current-sha256', current_digest)
+            self.assertTrue(target.is_file())
+            current.write_bytes(b'WARNING changed\n')
+            changed = folder / 'changed.json'
+            output = self.cli(folder / 'unused', 'log-compare-export', baseline, current,
+                              '--output', changed,
+                              '--expect-baseline-sha256', baseline_digest,
+                              '--expect-current-sha256', current_digest, code=1)
+            self.assertEqual(output, 'Current log changed since review\n')
+            self.assertFalse(changed.exists())
+            baseline.write_bytes(b'DEBUG changed too\n')
+            changed = folder / 'baseline-changed.json'
+            output = self.cli(folder / 'unused', 'log-compare-export', baseline, current,
+                              '--output', changed,
+                              '--expect-baseline-sha256', baseline_digest, code=1)
+            self.assertEqual(output, 'Baseline log changed since review\n')
+            self.assertFalse(changed.exists())
+
     @unittest.skipUnless(hasattr(os, 'O_NOFOLLOW'), 'No no-follow file flag')
     def test_symlink_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

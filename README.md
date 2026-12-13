@@ -600,3 +600,7 @@ python3 odis.py verify-export ./log-comparison.json
 ```
 
 The JSON contains only the two source hashes, `changed` and signed deltas. It shares the mode-`0600`, atomic no-overwrite and sidecar-rollback protections of log summary exports. Source and destination paths and log lines are never stored or printed; offline verification detects later report changes but does not authenticate the reporter.
+
+## 0.34.2 · Desktop log comparison review
+
+After opening **Log summary…** for the current file, choose **Compare to baseline…** and explicitly select the approved baseline. A separate window shows only hashes and signed deltas. **Export reviewed comparison…** binds the protected report to both displayed source hashes; changing either file after review blocks export. The optional sidecar, no-overwrite behavior and content-free guarantees remain unchanged.

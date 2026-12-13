@@ -592,6 +592,50 @@ class AssetsWindow(tk.Toplevel):
         self.selection_changed()
 
 
+class LogComparisonWindow(tk.Toplevel):
+    """Review and digest-bound export of content-free log deltas."""
+
+    def __init__(self, parent, command, baseline, current, report):
+        super().__init__(parent)
+        self.title('ODIS · Offline log comparison')
+        self.minsize(600, 380)
+        self.command = command
+        self.baseline = baseline
+        self.current = current
+        self.report = report
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(0, weight=1)
+        self.details = ScrolledText(self, wrap='word', padx=12, pady=12,
+                                    relief='flat', bg='#152237', fg='#e3efff')
+        self.details.grid(row=0, column=0, sticky='nsew', padx=10, pady=(10, 0))
+        self.details.insert('1.0', json.dumps(report, indent=2))
+        self.details.configure(state='disabled')
+        actions = ttk.Frame(self, padding=10)
+        actions.grid(row=1, column=0, sticky='ew')
+        self.checksum = tk.BooleanVar(self, False)
+        ttk.Checkbutton(actions, text='Write .sha256 sidecar',
+                        variable=self.checksum).pack(side='left')
+        self.status = ttk.Label(actions)
+        self.status.pack(side='left', padx=12)
+        self.export_button = ttk.Button(actions, text='Export reviewed comparison…',
+                                        command=self.export)
+        self.export_button.pack(side='right')
+
+    def export(self):
+        path = filedialog.asksaveasfilename(parent=self, title='Choose a new file',
+                                            defaultextension='.json',
+                                            filetypes=[('JSON', '*.json')])
+        if not path:
+            return
+        extra = ['--checksum'] if self.checksum.get() else []
+        result = self.command(
+            'log-compare-export', self.baseline, self.current, '--output', path,
+            '--expect-baseline-sha256', self.report['baseline_sha256'],
+            '--expect-current-sha256', self.report['current_sha256'], *extra)
+        if result:
+            self.status.configure(text=result)
+
+
 class LogSummaryWindow(tk.Toplevel):
     """Explicit review and digest-bound export of a content-free log summary."""
 
@@ -619,6 +663,9 @@ class LogSummaryWindow(tk.Toplevel):
         self.export_button = ttk.Button(actions, text='Export reviewed summary…',
                                         command=self.export)
         self.export_button.pack(side='right')
+        self.compare_button = ttk.Button(actions, text='Compare to baseline…',
+                                         command=self.compare)
+        self.compare_button.pack(side='right', padx=8)
 
     def export(self):
         path = filedialog.asksaveasfilename(parent=self, title='Choose a new file',
@@ -632,6 +679,19 @@ class LogSummaryWindow(tk.Toplevel):
             '--expect-sha256', self.summary_data['sha256'], *extra)
         if result:
             self.status.configure(text=result)
+
+    def compare(self):
+        baseline = filedialog.askopenfilename(parent=self,
+                                              title='Choose baseline log',
+                                              filetypes=[('Log files', '*.log *.txt'),
+                                                         ('All files', '*')])
+        if not baseline:
+            return None
+        result = self.command('log-compare', baseline, self.source)
+        if result is None:
+            return None
+        return LogComparisonWindow(
+            self, self.command, baseline, self.source, json.loads(result))
 
 
 class Review:

@@ -369,3 +369,7 @@ The offline CLI emits the same content-free firewall summary and exits with stat
 ## 0.49.0 · Verifiable UFW log comparison
 
 The offline CLI compares an approved baseline and current UFW log using only source hashes, metadata deltas and signed action deltas. A protected mode-0600 no-overwrite export can bind both reviewed digests and add a verifiable sidecar; no interface, address, port, protocol, packet field, message, path, notebook data, network request or model call is emitted.
+
+## 0.49.1 · Machine-readable UFW regression check
+
+The comparison CLI exits with status 2 when any explicitly selected UFW action increase exceeds its non-negative allowance. At least one allow, block, reject, audit or unknown increase limit is required because firewall traffic has no safe universal baseline; known baseline actions alone do not trigger attention, status 0 means configured increases pass and 1 means missing or invalid limits, invalid input or runtime failure.

@@ -380,6 +380,45 @@ class LogSummary(unittest.TestCase):
             self.assertFalse(changed.exists())
             self.assertFalse(home.exists())
 
+    def test_firewall_compare_check_requires_explicit_increase_limits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            home = folder / 'unused'
+            baseline = folder / 'baseline.log'
+            current = folder / 'current.log'
+            baseline.write_bytes(
+                b'kernel: [UFW BLOCK] SRC=192.0.2.1\n'
+                b'kernel: [UFW ALLOW] SRC=192.0.2.2\n')
+            current.write_bytes(
+                b'kernel: [UFW BLOCK] SRC=192.0.2.3\n'
+                b'kernel: [UFW ALLOW] SRC=192.0.2.4\n')
+            output = self.cli(
+                home, 'firewall-log-compare-check', baseline, current, code=1)
+            self.assertEqual(
+                output, 'Choose at least one UFW action increase limit\n')
+            result = json.loads(self.cli(
+                home, 'firewall-log-compare-check', baseline, current,
+                '--max-block-increase', 0))
+            self.assertEqual(result['firewall_deltas']['block'], 0)
+            current.write_bytes(
+                b'kernel: [UFW BLOCK] SRC=192.0.2.5\n'
+                b'kernel: [UFW BLOCK] SRC=private-source\n')
+            output = self.cli(
+                home, 'firewall-log-compare-check', baseline, current,
+                '--max-block-increase', 0, code=2)
+            self.assertNotIn('192.0.2.', output)
+            self.assertNotIn('private-source', output)
+            allowed = json.loads(self.cli(
+                home, 'firewall-log-compare-check', baseline, current,
+                '--max-block-increase', 1))
+            self.assertEqual(allowed['firewall_deltas']['block'], 1)
+            output = self.cli(
+                home, 'firewall-log-compare-check', baseline, current,
+                '--max-reject-increase', -1, code=1)
+            self.assertEqual(
+                output, 'UFW action increase limits must be non-negative\n')
+            self.assertFalse(home.exists())
+
     def test_auth_summary_export_is_protected_and_digest_bound(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

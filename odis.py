@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.49.0'
+VERSION = '0.49.1'
 
 
 def connect(home):
@@ -173,6 +173,16 @@ def main(argv=None):
     firewall_log_compare.add_argument('current', type=Path)
     firewall_log_compare.add_argument(
         '--max-bytes', type=int, default=logs.MAX_BYTES, metavar='BYTES')
+    firewall_log_compare_check = sub.add_parser(
+        'firewall-log-compare-check', allow_abbrev=False,
+        help='Exit 2 when UFW action increases exceed explicit limits')
+    firewall_log_compare_check.add_argument('baseline', type=Path)
+    firewall_log_compare_check.add_argument('current', type=Path)
+    firewall_log_compare_check.add_argument(
+        '--max-bytes', type=int, default=logs.MAX_BYTES, metavar='BYTES')
+    for action in ('allow', 'block', 'reject', 'audit', 'unknown'):
+        firewall_log_compare_check.add_argument(
+            f'--max-{action}-increase', type=int, metavar='COUNT')
     firewall_log_compare_export = sub.add_parser(
         'firewall-log-compare-export', allow_abbrev=False,
         help='Write a protected content-free UFW comparison JSON')
@@ -535,6 +545,29 @@ def main(argv=None):
             print(logs.compare_firewall(
                 args.baseline, args.current, args.max_bytes))
             return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'firewall-log-compare-check':
+        try:
+            limits = {
+                name: getattr(args, f'max_{name}_increase')
+                for name in ('allow', 'block', 'reject', 'audit', 'unknown')
+            }
+            if all(value is None for value in limits.values()):
+                raise ValueError('Choose at least one UFW action increase limit')
+            if any(value is not None and value < 0
+                   for value in limits.values()):
+                raise ValueError(
+                    'UFW action increase limits must be non-negative')
+            output = logs.compare_firewall(
+                args.baseline, args.current, args.max_bytes)
+            print(output)
+            deltas = json.loads(output)['firewall_deltas']
+            attention = any(
+                limit is not None and deltas[name] > limit
+                for name, limit in limits.items())
+            return 2 if attention else 0
         except ValueError as exc:
             print(exc, file=sys.stderr)
             return 1

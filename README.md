@@ -818,6 +818,17 @@ python3 odis.py verify-export ./firewall-comparison.json
 
 The report contains only both source hashes, `changed`, signed byte and line deltas, and signed deltas for the five UFW actions. The export uses mode `0600` on POSIX, atomic no-overwrite publication and optional sidecar rollback. `--expect-baseline-sha256` and `--expect-current-sha256` bind it to both reviewed sources. Interfaces, addresses, ports, protocols, packet fields, messages and paths are never returned or stored; deltas remain operational review signals rather than incident conclusions.
 
+## 0.49.1 · Machine-readable UFW regression check
+
+Apply one or more explicit allowances to the increase from an approved UFW baseline:
+
+```sh
+python3 odis.py firewall-log-compare-check ./baseline-ufw.log ./current-ufw.log \
+  --max-block-increase 50 --max-reject-increase 10
+```
+
+At least one `--max-allow-increase`, `--max-block-increase`, `--max-reject-increase`, `--max-audit-increase` or `--max-unknown-increase` is required. The command prints the content-free comparison and exits `2` when a configured increase is exceeded, `0` when all selected allowances pass, and `1` for missing or negative allowances, invalid input or a runtime error. Existing baseline actions alone do not trigger attention; the result remains an operational signal rather than an incident verdict.
+
 ## 0.34.1 · Verifiable log comparison export
 
 Write the comparison to a new protected file:

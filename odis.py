@@ -1,5 +1,6 @@
 """ODIS Core · private notebook and local inference."""
 import argparse
+from contextlib import closing
 import http.client
 import json
 import os
@@ -156,7 +157,7 @@ def main(argv=None):
                     answer = generate(args.model, args.question, image=snapshot.data)
                     result = {'response': answer}
                     if args.record:
-                        with connect(args.home) as db:
+                        with closing(connect(args.home)) as db, db:
                             result['run'] = history.record_vision(
                                 db, args.model, answer if args.save_response else None)
             print(json.dumps(result, indent=2))

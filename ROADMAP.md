@@ -157,3 +157,7 @@ The CLI writes one asset's complete heartbeat event metadata to a new mode-0600 
 ## 0.20.1 · Desktop heartbeat export
 
 The desktop heartbeat window exports the selected asset's complete timeline through the same protected CLI path, with an optional SHA-256 sidecar. Export is deliberately independent of the currently displayed page, uses explicit user action, and remains offline and metadata-only.
+
+## 0.21.0 · Heartbeat gap analysis
+
+The CLI deterministically identifies intervals longer than an explicit 1–86400 second threshold between sequential events for one asset. Metadata-only results page newest-first with a stable exclusive ending-event cursor and a 1–50 limit, without models, background work, database changes, names or credential data.

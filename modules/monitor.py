@@ -82,6 +82,40 @@ def heartbeat_history(db, asset_id, before=None, limit=50):
     return json.dumps(result, ensure_ascii=False, indent=2)
 
 
+def heartbeat_gaps(db, asset_id, longer_than=300, before=None, limit=50):
+    """Page through intervals between sequential heartbeat events."""
+    if not 1 <= asset_id <= 9223372036854775807:
+        raise ValueError('Asset not found')
+    if not 1 <= longer_than <= 86400:
+        raise ValueError('Gap threshold must be 1–86400 seconds')
+    if not 1 <= limit <= 50:
+        raise ValueError('Heartbeat gap limit must be 1–50')
+    if before is not None and not 1 <= before <= 9223372036854775807:
+        raise ValueError('Heartbeat gap cursor must be positive')
+    if not db.execute('SELECT 1 FROM assets WHERE id=?', (asset_id,)).fetchone():
+        raise ValueError('Asset not found')
+    rows = db.execute('''
+        WITH ordered AS (
+            SELECT id AS to_id, received_utc AS to_utc,
+                   LAG(id) OVER (ORDER BY id) AS from_id,
+                   LAG(received_utc) OVER (ORDER BY id) AS from_utc
+            FROM heartbeats WHERE asset_id=?
+        ), measured AS (
+            SELECT from_id,from_utc,to_id,to_utc,
+                   CAST(strftime('%s',to_utc) AS INTEGER)
+                     - CAST(strftime('%s',from_utc) AS INTEGER) AS gap_seconds
+            FROM ordered WHERE from_id IS NOT NULL
+        )
+        SELECT from_id,from_utc,to_id,to_utc,gap_seconds
+        FROM measured
+        WHERE gap_seconds > ? AND (? IS NULL OR to_id < ?)
+        ORDER BY to_id DESC LIMIT ?
+    ''', (asset_id, longer_than, before, before, limit))
+    keys = ('from_id', 'from_utc', 'to_id', 'to_utc', 'gap_seconds')
+    result = [{'asset': asset_id, **dict(zip(keys, row))} for row in rows]
+    return json.dumps(result, ensure_ascii=False, indent=2)
+
+
 def authenticated_heartbeat(db, asset_id, token, idempotency_key):
     """Record one authenticated heartbeat, or return its prior receipt."""
     token_hash = hashlib.sha256(token.encode('ascii')).hexdigest()

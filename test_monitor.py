@@ -60,6 +60,33 @@ class Monitor(unittest.TestCase):
                      (1, '--before', 0), (1, '--before', 10 ** 30), (10 ** 30,)):
             self.cli('asset-heartbeats', *args, code=1)
 
+    def test_heartbeat_gaps_are_thresholded_stable_and_metadata_only(self):
+        self.cli('asset-add', 'server-1')
+        for _ in range(4):
+            self.cli('heartbeat', 1)
+        with closing(sqlite3.connect(self.home / 'memory.sqlite3')) as db, db:
+            db.executemany('UPDATE heartbeats SET received_utc=? WHERE id=?', [
+                ('2000-01-01 00:00:00', 1), ('2000-01-01 00:00:10', 2),
+                ('2000-01-01 00:10:10', 3), ('2000-01-01 00:10:30', 4),
+            ])
+        gaps = json.loads(self.cli('asset-gaps', 1, '--longer-than', 60))
+        self.assertEqual(gaps, [{
+            'asset': 1, 'from_id': 2, 'from_utc': '2000-01-01 00:00:10',
+            'to_id': 3, 'to_utc': '2000-01-01 00:10:10', 'gap_seconds': 600,
+        }])
+        first = json.loads(self.cli('asset-gaps', 1, '--longer-than', 5, '--limit', 2))
+        self.assertEqual([row['to_id'] for row in first], [4, 3])
+        self.assertEqual([row['gap_seconds'] for row in first], [20, 600])
+        second = json.loads(self.cli('asset-gaps', 1, '--longer-than', 5,
+                                     '--before', 3, '--limit', 2))
+        self.assertEqual([row['to_id'] for row in second], [2])
+        self.assertNotIn('token', json.dumps(first))
+        self.assertNotIn('key', json.dumps(first))
+        for args in ((99,), (1, '--longer-than', 0), (1, '--longer-than', 86401),
+                     (1, '--limit', 0), (1, '--limit', 51), (1, '--before', 0),
+                     (1, '--before', 10 ** 30), (10 ** 30,)):
+            self.cli('asset-gaps', *args, code=1)
+
     @patch('odis.generate')
     def test_validation_and_no_model_requests(self, generate):
         for name in ('', ' leading', 'trailing ', 'line\nbreak', 'x' * 129):

@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor)
 from modules.adapters import generate
 
-VERSION = '0.20.1'
+VERSION = '0.21.0'
 
 
 def connect(home):
@@ -36,6 +36,8 @@ def run(db, args):
         return monitor.heartbeat(db, args.id)
     if args.action == 'asset-heartbeats':
         return monitor.heartbeat_history(db, args.id, args.before, args.limit)
+    if args.action == 'asset-gaps':
+        return monitor.heartbeat_gaps(db, args.id, args.longer_than, args.before, args.limit)
     if args.action == 'agent-enroll':
         return monitor.enroll(db, args.id, args.output)
     if args.action == 'assets':
@@ -117,6 +119,13 @@ def main(argv=None):
                                    help='Only heartbeat IDs below this value')
     heartbeat_history.add_argument('--limit', type=int, default=50,
                                    help='Page size (1–50)')
+    heartbeat_gaps = sub.add_parser('asset-gaps', allow_abbrev=False,
+                                    help='Page through long heartbeat intervals')
+    heartbeat_gaps.add_argument('id', type=int)
+    heartbeat_gaps.add_argument('--longer-than', type=int, default=300, metavar='SECONDS')
+    heartbeat_gaps.add_argument('--before', type=int,
+                                help='Only gaps ending at event IDs below this value')
+    heartbeat_gaps.add_argument('--limit', type=int, default=50, help='Page size (1–50)')
     enroll = sub.add_parser('agent-enroll', allow_abbrev=False,
                             help='Rotate and write a local collector credential')
     enroll.add_argument('id', type=int)

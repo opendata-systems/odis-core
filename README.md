@@ -373,3 +373,14 @@ The JSON contains the asset ID plus event IDs and received UTC times. It exclude
 ## 0.20.1 · Desktop heartbeat export
 
 In the heartbeat history window, choose whether to create a `.sha256` sidecar and select **Export full timeline…**. The action always exports the selected asset's complete timeline, not only the visible page, through the protected CLI path. Use the main-window **Verify export…** action to check the adjacent sidecar offline.
+
+## 0.21.0 · Heartbeat gap analysis
+
+Find intervals longer than an explicit threshold between sequential events:
+
+```sh
+python3 odis.py asset-gaps 1 --longer-than 300 --limit 25
+python3 odis.py asset-gaps 1 --longer-than 300 --before 100 --limit 25
+```
+
+Each row contains the asset ID, bounding event IDs and UTC times, and the computed gap in seconds. Results are newest-first; `before` is an exclusive cursor on the ending event ID, and limits are 1–50. The query is local, read-only and deterministic. It returns no asset name, collector credentials, receipt hashes or model output, and does not claim that a gap proves an intrusion or outage.

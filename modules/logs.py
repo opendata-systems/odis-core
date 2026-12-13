@@ -113,27 +113,19 @@ def _remove_own_link(staged, published):
         pass
 
 
-def export_summary(path, output, max_bytes=MAX_BYTES, checksum=False,
-                   expected_sha256=None):
-    """Publish a new protected content-free summary without replacing files."""
+def _export_report(report, output, checksum, stem, description):
     output = Path(output)
     if output.suffix.lower() != '.json':
         raise ValueError('Choose a new .json file')
-    summary = json.loads(summarize(path, max_bytes))
-    if expected_sha256 is not None:
-        if not re.fullmatch(r'[0-9a-f]{64}', expected_sha256):
-            raise ValueError('Expected log SHA-256 must be 64 lowercase hex characters')
-        if summary['sha256'] != expected_sha256:
-            raise ValueError('Log file changed since review')
     sidecar = Path(str(output) + '.sha256')
     try:
         with tempfile.TemporaryDirectory(dir=output.parent, prefix='.odis-') as folder:
-            staged = Path(folder) / 'log-summary.json'
+            staged = Path(folder) / f'{stem}.json'
             with open(staged, 'x', encoding='utf-8',
                       opener=lambda name, flags: os.open(name, flags, 0o600)) as stream:
-                json.dump(summary, stream, indent=2)
+                json.dump(report, stream, indent=2)
                 stream.write('\n')
-            staged_checksum = Path(folder) / 'log-summary.json.sha256'
+            staged_checksum = Path(folder) / f'{stem}.json.sha256'
             if checksum:
                 with open(staged_checksum, 'x', encoding='ascii',
                           opener=lambda name, flags: os.open(name, flags, 0o600)) as stream:
@@ -156,6 +148,26 @@ def export_summary(path, output, max_bytes=MAX_BYTES, checksum=False,
     except ValueError:
         raise
     except OSError:
-        raise ValueError('Cannot write log summary export') from None
+        raise ValueError(f'Cannot write {description} export') from None
     suffix = ' with SHA-256' if checksum else ''
-    return f'Exported log summary{suffix}'
+    return f'Exported {description}{suffix}'
+
+
+def export_summary(path, output, max_bytes=MAX_BYTES, checksum=False,
+                   expected_sha256=None):
+    """Publish a new protected content-free summary without replacing files."""
+    summary = json.loads(summarize(path, max_bytes))
+    if expected_sha256 is not None:
+        if not re.fullmatch(r'[0-9a-f]{64}', expected_sha256):
+            raise ValueError('Expected log SHA-256 must be 64 lowercase hex characters')
+        if summary['sha256'] != expected_sha256:
+            raise ValueError('Log file changed since review')
+    return _export_report(summary, output, checksum, 'log-summary', 'log summary')
+
+
+def export_comparison(baseline_path, current_path, output,
+                      max_bytes=MAX_BYTES, checksum=False):
+    """Publish content-free comparison deltas without replacing files."""
+    report = json.loads(compare(baseline_path, current_path, max_bytes))
+    return _export_report(
+        report, output, checksum, 'log-comparison', 'log comparison')

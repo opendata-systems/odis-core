@@ -219,6 +219,41 @@ class LogSummary(unittest.TestCase):
             self.assertIn('exceeds', output)
             self.assertNotIn(str(present), output)
 
+    def test_log_comparison_export_is_protected_and_verifiable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            home = folder / 'unused'
+            baseline = folder / 'private-baseline.log'
+            current = folder / 'private-current.log'
+            baseline.write_bytes(b'INFO private-user started\n')
+            current.write_bytes(b'ERROR private-token rejected\n')
+            target = folder / 'comparison.json'
+            output = self.cli(
+                home, 'log-compare-export', baseline, current,
+                '--output', target, '--checksum')
+            self.assertEqual(output, 'Exported log comparison with SHA-256\n')
+            data = json.loads(target.read_text(encoding='utf-8'))
+            self.assertTrue(data['changed'])
+            self.assertEqual(data['level_deltas']['info'], -1)
+            self.assertEqual(data['level_deltas']['error'], 1)
+            serialized = target.read_text(encoding='utf-8')
+            self.assertNotIn('private-user', serialized)
+            self.assertNotIn('private-token', serialized)
+            self.assertNotIn(str(baseline), serialized)
+            self.assertNotIn(str(current), serialized)
+            self.assertEqual(
+                self.cli(home, 'verify-export', target),
+                'Export checksum verified\n')
+            if os.name == 'posix':
+                self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+                self.assertEqual(
+                    Path(str(target) + '.sha256').stat().st_mode & 0o777, 0o600)
+            before = target.read_bytes()
+            self.cli(home, 'log-compare-export', baseline, current,
+                     '--output', target, code=1)
+            self.assertEqual(target.read_bytes(), before)
+            self.assertFalse(home.exists())
+
     @unittest.skipUnless(hasattr(os, 'O_NOFOLLOW'), 'No no-follow file flag')
     def test_symlink_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

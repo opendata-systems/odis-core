@@ -12,7 +12,7 @@ from modules import (REGISTRY, documents, plans, history, coordinator, images, a
                      collector, monitor, logs)
 from modules.adapters import generate
 
-VERSION = '0.34.0'
+VERSION = '0.34.1'
 
 
 def connect(home):
@@ -149,6 +149,15 @@ def main(argv=None):
     log_compare.add_argument('current', type=Path)
     log_compare.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
                              metavar='BYTES')
+    log_compare_export = sub.add_parser(
+        'log-compare-export', allow_abbrev=False,
+        help='Write a protected content-free log comparison JSON')
+    log_compare_export.add_argument('baseline', type=Path)
+    log_compare_export.add_argument('current', type=Path)
+    log_compare_export.add_argument('--output', type=Path, required=True)
+    log_compare_export.add_argument('--max-bytes', type=int, default=logs.MAX_BYTES,
+                                    metavar='BYTES')
+    log_compare_export.add_argument('--checksum', action='store_true')
     log_summary_export = sub.add_parser(
         'log-summary-export', allow_abbrev=False,
         help='Write a protected content-free log summary JSON')
@@ -329,6 +338,15 @@ def main(argv=None):
     if args.action == 'log-compare':
         try:
             print(logs.compare(args.baseline, args.current, args.max_bytes))
+            return 0
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.action == 'log-compare-export':
+        try:
+            print(logs.export_comparison(
+                args.baseline, args.current, args.output,
+                args.max_bytes, args.checksum))
             return 0
         except ValueError as exc:
             print(exc, file=sys.stderr)

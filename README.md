@@ -588,3 +588,15 @@ python3 odis.py log-compare ./baseline.log ./current.log
 ```
 
 The JSON contains the two SHA-256 values, a `changed` flag, and signed deltas for bytes, total and non-empty lines, and every normalized severity. Each input independently uses the same regular-file, no-follow and 64 MiB protections. Paths and content are not printed or stored, no notebook is created, and negative values are expected when the current log contains fewer matching lines. Deltas are review context, not proof of an attack or outage.
+
+## 0.34.1 · Verifiable log comparison export
+
+Write the comparison to a new protected file:
+
+```sh
+python3 odis.py log-compare-export ./baseline.log ./current.log \
+  --output ./log-comparison.json --checksum
+python3 odis.py verify-export ./log-comparison.json
+```
+
+The JSON contains only the two source hashes, `changed` and signed deltas. It shares the mode-`0600`, atomic no-overwrite and sidecar-rollback protections of log summary exports. Source and destination paths and log lines are never stored or printed; offline verification detects later report changes but does not authenticate the reporter.

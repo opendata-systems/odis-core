@@ -253,3 +253,7 @@ The offline CLI emits the same content-free bounded log summary and exits with s
 ## 0.34.0 · Content-free log comparison
 
 The offline CLI compares two bounded regular logs and emits only their SHA-256 values plus byte, line and normalized severity deltas. It refuses unsupported inputs through the same protected reader, prints no paths or lines, creates no notebook and presents changes as review signals rather than incident conclusions.
+
+## 0.34.1 · Verifiable log comparison export
+
+The CLI writes content-free comparison hashes and deltas to a new mode-0600 JSON file with an optional SHA-256 sidecar. The shared atomic no-overwrite flow rolls back on sidecar conflicts, retains no paths or lines and creates no notebook record, network request or model call.
